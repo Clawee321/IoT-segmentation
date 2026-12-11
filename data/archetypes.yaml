@@ -16,8 +16,14 @@
 #                     declared (dokumentacja producenta) | tested (własny pomiar) |
 #                     assumed (literatura, hipoteza) | unknown (silnik przyjmuje najgorszą wartość skali)
 #
+#   note            – uzasadnienie wartości (opcjonalne, wymagane testem dla urządzeń ocenianych):
+#                     declared → warunek przynależności do archetypu (co producent musi zadeklarować)
+#                                i grupa testów ETSI TS 103 701 V2.1.1 do weryfikacji egzemplarza;
+#                     assumed  → podstawa hipotezy (źródło, jeśli jest) i sposób sprawdzenia.
+#                     Numery provisions bez prefiksu = ETSI EN 303 645 V3.1.3 (2024-09).
+#
 # Wartości przeniesione z prototypu. Większość ma proweniencję „assumed” – to hipotezy o klasach
-# urządzeń, które trzeba uzasadnić (TODO: dopisać `note` ze źródłem dla każdej wartości declared).
+# urządzeń; egzemplarz sprawdzony pomiarem nadpisuje je w scenariuszu (`overrides`, provenance: tested).
 
 archetypes:
   cheap_cam:
@@ -26,12 +32,18 @@ archetypes:
     cloud: only
     capabilities: [video, mic]
     attributes:
-      cred: {value: universal, provenance: assumed}
-      upd: {value: none, provenance: assumed}
-      vuln: {value: absent, provenance: assumed}
-      enc: {value: partial, provenance: unknown}
-      surf: {value: many, provenance: assumed}
-      res: {value: none, provenance: assumed}
+      cred: {value: universal, provenance: assumed,
+            note: "Hipoteza o klasie: EN 303 645 V3.1.3 §5.1 – wiele urządzeń sprzedawanych z uniwersalnymi hasłami domyślnymi; NIST SP 1800-15B §3.4.2 (Mirai). Do sprawdzenia: TS 103 701, grupa 5.1-1."}
+      upd: {value: none, provenance: assumed,
+            note: "Hipoteza o klasie: NIST SP 1800-15B §3.4.2 – łatki dla wielu urządzeń IoT są niedostępne lub trudne do instalacji; do sprawdzenia: TS 103 701, grupa 5.3-2."}
+      vuln: {value: absent, provenance: assumed,
+            note: "Hipoteza o klasie: EN 303 645 V3.1.3 §5.2 – CVD w branży IoT słabo upowszechnione; do sprawdzenia: TS 103 701, grupa 5.2-1."}
+      enc: {value: partial, provenance: unknown,
+            note: "Brak danych (unknown) – silnik przyjmuje najgorszą wartość skali; strumień wideo to wrażliwe dane osobowe (5.8-2 NOTE); do sprawdzenia: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: many, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: none, provenance: assumed,
+            note: "Wynika z archetypu cloud: only – podgląd i zapis wymagają chmury producenta (5.9-2 niespełnione)."}
 
   local_cam:
     name: Kamera z RTSP/ONVIF
@@ -41,12 +53,18 @@ archetypes:
     local_control: true
     nas_capable: true
     attributes:
-      cred: {value: forced, provenance: declared}
-      upd: {value: auto, provenance: declared}
-      vuln: {value: published, provenance: declared}
-      enc: {value: tls, provenance: declared}
-      surf: {value: some, provenance: assumed}
-      res: {value: full, provenance: declared}
+      cred: {value: forced, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje wybór hasła przez użytkownika przy inicjalizacji (5.1-1); weryfikacja: TS 103 701, grupa 5.1-1."}
+      upd: {value: auto, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje automatyczne aktualizacje z weryfikacją autentyczności (5.3-4A/5.3-4B, 5.3-10) i publikuje okres wsparcia (5.3-13); weryfikacja: TS 103 701, grupy 5.3-4A, 5.3-10."}
+      vuln: {value: published, provenance: declared,
+            note: "Warunek archetypu: publiczna polityka ujawniania podatności z terminami (5.2-1); weryfikacja: TS 103 701, grupa 5.2-1."}
+      enc: {value: tls, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje szyfrowaną i uwierzytelnioną komunikację (5.5-1, 5.8-2); weryfikacja: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: some, provenance: assumed,
+            note: "Hipoteza: RTSP/ONVIF i interfejs WWW to kilka usług sieciowych; do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: full, provenance: declared,
+            note: "Warunek archetypu: podgląd i zapis lokalny (RTSP/ONVIF, NAS) bez internetu (5.9-2); weryfikacja: TS 103 701, grupa 5.9-2."}
 
   cheap_bulb:
     name: Tania żarówka Wi‑Fi
@@ -54,36 +72,54 @@ archetypes:
     cloud: only
     capabilities: [light]
     attributes:
-      cred: {value: unique, provenance: assumed}
-      upd: {value: none, provenance: assumed}
-      vuln: {value: absent, provenance: assumed}
-      enc: {value: partial, provenance: assumed}
-      surf: {value: some, provenance: assumed}
-      res: {value: none, provenance: assumed}
+      cred: {value: unique, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.1-1."}
+      upd: {value: none, provenance: assumed,
+            note: "Hipoteza o klasie: NIST SP 1800-15B §3.4.2 – łatki dla wielu urządzeń IoT są niedostępne lub trudne do instalacji; do sprawdzenia: TS 103 701, grupa 5.3-2."}
+      vuln: {value: absent, provenance: assumed,
+            note: "Hipoteza o klasie: EN 303 645 V3.1.3 §5.2 – CVD w branży IoT słabo upowszechnione; do sprawdzenia: TS 103 701, grupa 5.2-1."}
+      enc: {value: partial, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: some, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: none, provenance: assumed,
+            note: "Wynika z archetypu cloud: only – sterowanie wymaga chmury producenta (5.9-2 niespełnione)."}
 
   zb_bulb:
     name: Żarówka Zigbee
     connectivity: zigbee
     capabilities: [light]
     attributes:
-      cred: {value: unique, provenance: declared}
-      upd: {value: manual, provenance: assumed}
-      vuln: {value: partial, provenance: assumed}
-      enc: {value: tls, provenance: declared}
-      surf: {value: min, provenance: declared}
-      res: {value: full, provenance: declared}
+      cred: {value: unique, provenance: declared,
+            note: "Warunek archetypu: dane uwierzytelniające unikalne dla egzemplarza (5.1-1; standardowe kody parowania nie są hasłami – 5.1-1 NOTE 2); weryfikacja: TS 103 701, grupa 5.1-1."}
+      upd: {value: manual, provenance: assumed,
+            note: "Hipoteza: aktualizacje OTA przez hub uruchamiane ręcznie (weryfikacja aktualizacji w hubie – EN 303 645 V3.1.3, objaśnienie do 5.3-10); do sprawdzenia: TS 103 701, grupa 5.3-2."}
+      vuln: {value: partial, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.2-1."}
+      enc: {value: tls, provenance: declared,
+            note: "Warunek archetypu: szyfrowanie i uwierzytelnienie w warstwie radiowej Zigbee (poziom „uwierzytelnione”, nie TLS) – do potwierdzenia w dokumentacji stosu; weryfikacja: TS 103 701, grupa 5.5-1; ataki radiowe poza modelem (docs/model.md §7)."}
+      surf: {value: min, provenance: declared,
+            note: "Wynika z łączności: urządzenie bez adresu IP, brak usług sieci IP; pozostaje interfejs radiowy Zigbee (poza modelem)."}
+      res: {value: full, provenance: declared,
+            note: "Warunek archetypu: sterowanie przez lokalny hub działa bez internetu (5.9-2); weryfikacja: TS 103 701, grupa 5.9-2."}
 
   sensor:
     name: Czujnik Zigbee (ruch, drzwi)
     connectivity: zigbee
     capabilities: [presence]
     attributes:
-      cred: {value: unique, provenance: declared}
-      upd: {value: manual, provenance: assumed}
-      vuln: {value: partial, provenance: assumed}
-      enc: {value: tls, provenance: declared}
-      surf: {value: min, provenance: declared}
-      res: {value: full, provenance: declared}
+      cred: {value: unique, provenance: declared,
+            note: "Warunek archetypu: dane uwierzytelniające unikalne dla egzemplarza (5.1-1; standardowe kody parowania nie są hasłami – 5.1-1 NOTE 2); weryfikacja: TS 103 701, grupa 5.1-1."}
+      upd: {value: manual, provenance: assumed,
+            note: "Hipoteza: aktualizacje OTA przez hub uruchamiane ręcznie; czujnik bateryjny może mieć ograniczenia zasobów uniemożliwiające bezpieczny mechanizm aktualizacji (5.3-2 EXAMPLE 4); do sprawdzenia: TS 103 701, grupa 5.3-2."}
+      vuln: {value: partial, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.2-1."}
+      enc: {value: tls, provenance: declared,
+            note: "Warunek archetypu: szyfrowanie i uwierzytelnienie w warstwie radiowej Zigbee (poziom „uwierzytelnione”, nie TLS) – do potwierdzenia w dokumentacji stosu; weryfikacja: TS 103 701, grupa 5.5-1; ataki radiowe poza modelem (docs/model.md §7)."}
+      surf: {value: min, provenance: declared,
+            note: "Wynika z łączności: urządzenie bez adresu IP, brak usług sieci IP; pozostaje interfejs radiowy Zigbee (poza modelem)."}
+      res: {value: full, provenance: declared,
+            note: "Warunek archetypu: zdarzenia przez lokalny hub działają bez internetu (5.9-2); weryfikacja: TS 103 701, grupa 5.9-2."}
 
   hub:
     name: Hub Zigbee
@@ -95,12 +131,18 @@ archetypes:
     core_client: true
     core_client_label: aplikacja lokalna i wykrywanie (mDNS)
     attributes:
-      cred: {value: forced, provenance: declared}
-      upd: {value: auto, provenance: declared}
-      vuln: {value: published, provenance: declared}
-      enc: {value: tls, provenance: declared}
-      surf: {value: some, provenance: assumed}
-      res: {value: partial, provenance: declared}
+      cred: {value: forced, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje wybór hasła przez użytkownika przy inicjalizacji (5.1-1); weryfikacja: TS 103 701, grupa 5.1-1."}
+      upd: {value: auto, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje automatyczne aktualizacje z weryfikacją autentyczności (5.3-4A/5.3-4B, 5.3-10) i publikuje okres wsparcia (5.3-13); weryfikacja: TS 103 701, grupy 5.3-4A, 5.3-10."}
+      vuln: {value: published, provenance: declared,
+            note: "Warunek archetypu: publiczna polityka ujawniania podatności z terminami (5.2-1); weryfikacja: TS 103 701, grupa 5.2-1."}
+      enc: {value: tls, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje szyfrowaną i uwierzytelnioną komunikację (5.5-1, 5.8-2); weryfikacja: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: some, provenance: assumed,
+            note: "Hipoteza: aplikacja lokalna, wykrywanie mDNS i API to kilka usług sieciowych; do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: partial, provenance: declared,
+            note: "Warunek archetypu: automatyzacje i aplikacja lokalna działają bez internetu, dostęp zdalny nie (5.9-2 częściowo); weryfikacja: TS 103 701, grupa 5.9-2."}
 
   lock:
     name: Zamek drzwi Wi‑Fi
@@ -109,12 +151,18 @@ archetypes:
     capabilities: [lock]
     local_control: true
     attributes:
-      cred: {value: forced, provenance: declared}
-      upd: {value: auto, provenance: declared}
-      vuln: {value: published, provenance: declared}
-      enc: {value: tls, provenance: declared}
-      surf: {value: min, provenance: assumed}
-      res: {value: partial, provenance: declared}
+      cred: {value: forced, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje wybór hasła przez użytkownika przy inicjalizacji (5.1-1); weryfikacja: TS 103 701, grupa 5.1-1."}
+      upd: {value: auto, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje automatyczne aktualizacje z weryfikacją autentyczności (5.3-4A/5.3-4B, 5.3-10) i publikuje okres wsparcia (5.3-13); weryfikacja: TS 103 701, grupy 5.3-4A, 5.3-10."}
+      vuln: {value: published, provenance: declared,
+            note: "Warunek archetypu: publiczna polityka ujawniania podatności z terminami (5.2-1); weryfikacja: TS 103 701, grupa 5.2-1."}
+      enc: {value: tls, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje szyfrowaną i uwierzytelnioną komunikację (5.5-1, 5.8-2); weryfikacja: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: min, provenance: assumed,
+            note: "Hipoteza: tylko usługa sterowania (lokalnie i przez chmurę); do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: partial, provenance: declared,
+            note: "Warunek archetypu: otwieranie lokalne (LAN, klawiatura/klucz) bez internetu, dostęp zdalny nie (5.9-2 częściowo); weryfikacja: TS 103 701, grupa 5.9-2."}
 
   speaker:
     name: Głośnik z asystentem
@@ -124,12 +172,18 @@ archetypes:
     core_client: true
     core_client_label: casting i wykrywanie (mDNS)
     attributes:
-      cred: {value: forced, provenance: declared}
-      upd: {value: auto, provenance: declared}
-      vuln: {value: published, provenance: declared}
-      enc: {value: tls, provenance: declared}
-      surf: {value: some, provenance: assumed}
-      res: {value: none, provenance: declared}
+      cred: {value: forced, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje wybór hasła przez użytkownika przy inicjalizacji (5.1-1); weryfikacja: TS 103 701, grupa 5.1-1."}
+      upd: {value: auto, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje automatyczne aktualizacje z weryfikacją autentyczności (5.3-4A/5.3-4B, 5.3-10) i publikuje okres wsparcia (5.3-13); weryfikacja: TS 103 701, grupy 5.3-4A, 5.3-10."}
+      vuln: {value: published, provenance: declared,
+            note: "Warunek archetypu: publiczna polityka ujawniania podatności z terminami (5.2-1); weryfikacja: TS 103 701, grupa 5.2-1."}
+      enc: {value: tls, provenance: declared,
+            note: "Warunek archetypu: producent deklaruje szyfrowaną i uwierzytelnioną komunikację (5.5-1, 5.8-2); weryfikacja: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: some, provenance: assumed,
+            note: "Hipoteza: casting i wykrywanie mDNS to kilka usług sieciowych; do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: none, provenance: declared,
+            note: "Wynika z archetypu cloud: only – funkcje asystenta wymagają chmury producenta (5.9-2 niespełnione)."}
 
   tv:
     name: Smart TV
@@ -140,12 +194,18 @@ archetypes:
     core_client: true
     core_client_label: casting z telefonu (mDNS)
     attributes:
-      cred: {value: unique, provenance: assumed}
-      upd: {value: manual, provenance: assumed}
-      vuln: {value: partial, provenance: assumed}
-      enc: {value: tls, provenance: assumed}
-      surf: {value: many, provenance: assumed}
-      res: {value: partial, provenance: assumed}
+      cred: {value: unique, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.1-1."}
+      upd: {value: manual, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.3-2."}
+      vuln: {value: partial, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.2-1."}
+      enc: {value: tls, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: many, provenance: assumed,
+            note: "Hipoteza o klasie: EN 303 645 V3.1.3, 5.5-4 EXAMPLE 2 – Smart TV udostępnia media w sieci domowej bez uwierzytelnienia (DLNA); do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: partial, provenance: assumed,
+            note: "Hipoteza: odbiór TV i wejścia lokalne działają bez internetu, aplikacje nie; do sprawdzenia: TS 103 701, grupa 5.9-2."}
 
   appliance:
     name: Pralka Wi‑Fi
@@ -153,13 +213,21 @@ archetypes:
     cloud: only
     capabilities: [appliance]
     attributes:
-      cred: {value: unique, provenance: assumed}
-      upd: {value: manual, provenance: assumed}
-      vuln: {value: partial, provenance: assumed}
-      enc: {value: partial, provenance: assumed}
-      surf: {value: some, provenance: assumed}
-      res: {value: full, provenance: assumed}
+      cred: {value: unique, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.1-1."}
+      upd: {value: manual, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.3-2."}
+      vuln: {value: partial, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: TS 103 701, grupa 5.2-1."}
+      enc: {value: partial, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: pomiar ruchu, TS 103 701, grupy 5.5-1, 5.8-2."}
+      surf: {value: some, provenance: assumed,
+            note: "Hipoteza o klasie urządzeń bez źródła; do sprawdzenia: skan portów, TS 103 701, grupy 5.6-1, 5.6-2."}
+      res: {value: full, provenance: assumed,
+            note: "Hipoteza: funkcja podstawowa działa bez sieci (por. definicja „isolable”, EN 303 645 V3.1.3 §3.1, przykład lodówki); do sprawdzenia: TS 103 701, grupa 5.9-2."}
 
+  # Zasoby Rdzenia (nas, pc) nie są oceniane ani przenoszone – są celem ochrony (docs/model.md §2);
+  # ich atrybuty nie wpływają na wynik, więc nie mają `note`.
   nas:
     name: NAS domowy
     connectivity: eth

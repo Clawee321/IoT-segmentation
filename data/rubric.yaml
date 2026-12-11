@@ -4,60 +4,106 @@
 # "ZAŁOŻENIE" = brak źródła zewnętrznego; wartość do kalibracji i uzasadnienia w docs/model.md.
 # Pole bez `source` silnik oznacza jako ZAŁOŻENIE i zgłasza ostrzeżenie.
 #
-# Numery punktów EN 303 645 pochodzą z prototypu i odpowiadają wersji V2.1.1.
-# Projekt odwołuje się do V3.1.3 (2024-09): numery DO WERYFIKACJI.
+# Kryteria osi Z odpowiadają klauzulom ETSI EN 303 645 V3.1.3 (2024-09); numery provisions
+# sprawdzone z tekstem normy (zestawienie i zmiany względem V2.1.1: docs/sources.md).
+# `note` poziomu skali = interpretacja poziomu przez provisions normy (ZAŁOŻENIE autorów, nie treść normy).
+# Wartości punktowe i wagi pozostają ZAŁOŻENIEM (kalibracja: etap 2).
+# Skróty w refs: TS 103 701 = ETSI TS 103 701 V2.1.1 (2025-05) – procedury testów dla proweniencji `tested`;
+# TR 103 621 = ETSI TR 103 621 V2.1.1 (2025-07) – przykłady wdrożeń; CRA = rozporządzenie (UE) 2024/2847.
 
 version: 1
 
 criteria:
   cred:
     label: Hasła domyślne
-    source: "ETSI EN 303 645 V2.1.1, §5.1 (TODO: zweryfikować numer punktu z V3.1.3)"
+    source: "ETSI EN 303 645 V3.1.3 (2024-09), §5.1: provisions 5.1-1 (M), 5.1-2 (M), 5.1-4 (M)"
+    refs:
+      - "TS 103 701: grupy testów 5.1-1, 5.1-2, 5.1-4"
+      - "TR 103 621: §6.1, §6.2, §6.4"
+      - "CRA: zał. I cz. I pkt 2 lit. b (bezpieczna konfiguracja domyślna) i lit. d (ochrona przed nieuprawnionym dostępem)"
     weight: {value: 0.20, source: ZAŁOŻENIE}
     scale:
-      universal: {points: 0, label: uniwersalne, source: ZAŁOŻENIE}
-      unique: {points: 6, label: unikalne dla egzemplarza, source: ZAŁOŻENIE}
-      forced: {points: 10, label: zmiana wymuszona, source: ZAŁOŻENIE}
+      universal: {points: 0, label: uniwersalne, source: ZAŁOŻENIE,
+                  note: "niezgodne z 5.1-1 (hasło wspólne dla wszystkich egzemplarzy)"}
+      unique: {points: 6, label: unikalne dla egzemplarza, source: ZAŁOŻENIE,
+               note: "5.1-1 spełnione hasłem fabrycznym unikalnym dla egzemplarza; wymaga też 5.1-2"}
+      forced: {points: 10, label: zmiana wymuszona, source: ZAŁOŻENIE,
+               note: "5.1-1 spełnione hasłem wybieranym przez użytkownika przy inicjalizacji; 5.1-4"}
   upd:
     label: Aktualizacje
-    source: "ETSI EN 303 645 V2.1.1, §5.3 (TODO: zweryfikować numer punktu z V3.1.3)"
+    source: "ETSI EN 303 645 V3.1.3 (2024-09), §5.3: provisions 5.3-1 (R), 5.3-2 (M), 5.3-4A (R), 5.3-4B (R), 5.3-10 (M), 5.3-15A (R)"
+    refs:
+      - "TS 103 701: grupy testów 5.3-1, 5.3-2, 5.3-4A, 5.3-4B, 5.3-9, 5.3-10"
+      - "TR 103 621: §6.9, §6.10, §6.12A, §6.12B, §6.17, §6.18"
+      - "CRA: zał. I cz. I pkt 2 lit. c (aktualizacje bezpieczeństwa, domyślnie automatyczne); zał. I cz. II pkt 7 i 8"
     weight: {value: 0.20, source: ZAŁOŻENIE}
     scale:
-      none: {points: 0, label: brak, source: ZAŁOŻENIE}
-      manual: {points: 4, label: ręczne, source: ZAŁOŻENIE}
-      auto: {points: 9, label: "automatyczne, podpisane", source: ZAŁOŻENIE}
+      none: {points: 0, label: brak, source: ZAŁOŻENIE,
+             note: "brak mechanizmu aktualizacji (5.3-2 niespełnione); wtedy 5.3-14 i 5.3-15A – urządzenie powinno dać się odizolować"}
+      manual: {points: 4, label: ręczne, source: ZAŁOŻENIE,
+               note: "mechanizm aktualizacji jest (5.3-2, 5.3-3), ale bez automatyzacji z 5.3-4A/5.3-4B"}
+      auto: {points: 9, label: "automatyczne, podpisane", source: ZAŁOŻENIE,
+             note: "5.3-4A/5.3-4B (automatyczne) oraz 5.3-9/5.3-10 (weryfikacja autentyczności i integralności)"}
   vuln:
     label: Zgłaszanie podatności
-    source: "ETSI EN 303 645 V2.1.1, §5.2 (TODO: zweryfikować numer punktu z V3.1.3)"
+    source: "ETSI EN 303 645 V3.1.3 (2024-09), §5.2: provision 5.2-1 (M)"
+    refs:
+      - "TS 103 701: grupa testów 5.2-1"
+      - "TR 103 621: §6.6"
+      - "CRA: zał. I cz. II pkt 5 (polityka CVD) i pkt 6 (adres kontaktowy do zgłaszania podatności); art. 14 (zgłaszanie aktywnie wykorzystywanych podatności, stosowany od 11.09.2026)"
     weight: {value: 0.15, source: ZAŁOŻENIE}
     scale:
-      absent: {points: 0, label: brak polityki, source: ZAŁOŻENIE}
-      partial: {points: 5, label: kontakt bez polityki, source: ZAŁOŻENIE}
-      published: {points: 10, label: opublikowana polityka, source: ZAŁOŻENIE}
+      absent: {points: 0, label: brak polityki, source: ZAŁOŻENIE,
+               note: "5.2-1 niespełnione"}
+      partial: {points: 5, label: kontakt bez polityki, source: ZAŁOŻENIE,
+                note: "jest kontakt do zgłoszeń, ale brak terminów wymaganych przez 5.2-1"}
+      published: {points: 10, label: opublikowana polityka, source: ZAŁOŻENIE,
+                  note: "5.2-1 spełnione: kontakt, termin potwierdzenia zgłoszenia, terminy informowania o statusie"}
   enc:
     label: Szyfrowanie
-    source: "ETSI EN 303 645 V2.1.1, §5.5 (TODO: zweryfikować numer punktu z V3.1.3)"
+    source: "ETSI EN 303 645 V3.1.3 (2024-09), §5.5: provisions 5.5-1 (M), 5.5-7 (M); §5.8: provisions 5.8-1 (R), 5.8-2 (M)"
+    refs:
+      - "TS 103 701: grupy testów 5.5-1, 5.5-7, 5.8-1, 5.8-2"
+      - "TR 103 621: §6.29, §6.35, §6.48, §6.49"
+      - "CRA: zał. I cz. I pkt 2 lit. e (poufność) i lit. f (integralność)"
     weight: {value: 0.20, source: ZAŁOŻENIE}
     scale:
-      none: {points: 0, label: brak, source: ZAŁOŻENIE}
-      partial: {points: 4, label: częściowe, source: ZAŁOŻENIE}
-      tls: {points: 9, label: uwierzytelnione, source: ZAŁOŻENIE}
+      none: {points: 0, label: brak, source: ZAŁOŻENIE,
+             note: "5.5-1 niespełnione"}
+      partial: {points: 4, label: częściowe, source: ZAŁOŻENIE,
+                note: "szyfrowana tylko część komunikacji; 5.8-2 (np. strumień wideo z kamery) niezapewnione"}
+      tls: {points: 9, label: uwierzytelnione, source: ZAŁOŻENIE,
+            note: "5.5-1 i 5.8-2 spełnione: uwierzytelniony, szyfrowany kanał (np. TLS) dla całej komunikacji"}
   surf:
     label: Powierzchnia ataku
-    source: "ETSI EN 303 645 V2.1.1, §5.6 (TODO: zweryfikować numer punktu z V3.1.3)"
+    source: "ETSI EN 303 645 V3.1.3 (2024-09), §5.6: provisions 5.6-1 (M), 5.6-2 (M), 5.6-5 (R); §5.5: provision 5.5-4 (R)"
+    refs:
+      - "TS 103 701: grupy testów 5.6-1, 5.6-2, 5.6-5, 5.5-4"
+      - "TR 103 621: §6.32, §6.37, §6.38, §6.41"
+      - "CRA: zał. I cz. I pkt 2 lit. j (ograniczenie powierzchni ataku, w tym interfejsów zewnętrznych)"
     weight: {value: 0.15, source: ZAŁOŻENIE}
     scale:
-      many: {points: 2, label: wiele usług, source: ZAŁOŻENIE}
-      some: {points: 6, label: kilka usług, source: ZAŁOŻENIE}
-      min: {points: 10, label: minimalna, source: ZAŁOŻENIE}
+      many: {points: 2, label: wiele usług, source: ZAŁOŻENIE,
+             note: "wiele usług sieciowych, część bez uwierzytelnienia (5.5-4, 5.6-5 niespełnione)"}
+      some: {points: 6, label: kilka usług, source: ZAŁOŻENIE,
+             note: "kilka usług potrzebnych do funkcji urządzenia; 5.6-1 spełnione"}
+      min: {points: 10, label: minimalna, source: ZAŁOŻENIE,
+            note: "tylko usługi niezbędne (5.6-1, 5.6-5), dostęp po uwierzytelnieniu (5.5-4)"}
   res:
     label: Działanie bez internetu
-    source: "ETSI EN 303 645 V2.1.1, §5.9 (TODO: zweryfikować numer punktu z V3.1.3)"
+    source: "ETSI EN 303 645 V3.1.3 (2024-09), §5.9: provisions 5.9-1 (R), 5.9-2 (R)"
+    refs:
+      - "TS 103 701: grupy testów 5.9-1, 5.9-2"
+      - "TR 103 621: §6.51, §6.52"
+      - "CRA: zał. I cz. I pkt 2 lit. h (dostępność funkcji podstawowych)"
     weight: {value: 0.10, source: ZAŁOŻENIE}
     scale:
-      none: {points: 0, label: nie działa, source: ZAŁOŻENIE}
-      partial: {points: 5, label: częściowo, source: ZAŁOŻENIE}
-      full: {points: 10, label: w pełni, source: ZAŁOŻENIE}
+      none: {points: 0, label: nie działa, source: ZAŁOŻENIE,
+             note: "5.9-2 niespełnione: bez dostępu do sieci urządzenie traci funkcje podstawowe"}
+      partial: {points: 5, label: częściowo, source: ZAŁOŻENIE,
+                note: "5.9-2 częściowo: lokalnie działa część funkcji"}
+      full: {points: 10, label: w pełni, source: ZAŁOŻENIE,
+             note: "5.9-2 spełnione: funkcje podstawowe działają lokalnie"}
 
 # Oś K: konsekwencje przejęcia funkcji urządzenia (0–10). K urządzenia = maksimum z jego funkcji.
 capabilities:
@@ -128,7 +174,17 @@ zones:
     iot: true
     allows: {cloud: true, upd: true, cli: false}
     description: "Tylko chmura producenta. Brak ruchu z Rdzenia."
-zone_policy_source: "ZAŁOŻENIE – wzorzec kontraktów przepływów: RFC 8520 (MUD), NIST SP 1800-15 (TODO: wskazać konkretne sekcje)"
+zone_policy_source: "ZAŁOŻENIE – przypisanie typów przepływów do stref; wzorzec kontraktów przepływów: RFC 8520 (MUD), NIST SP 1800-15"
+zone_policy_refs:
+  - "RFC 8520 §1.7: polityka jako lista dozwolonych przepływów zakończona „deny all other access”; klasy local-networks, controller, my-controller, manufacturer"
+  - "RFC 8520 §4.8: direction-initiated – ruch do urządzenia tylko w połączeniach TCP zainicjowanych przez urządzenie (kierunek przepływu)"
+  - "RFC 8520 §8: dst-dnsname – allowlista chmury producenta wyrażona nazwami domen"
+  - "RFC 8520 §1.1: MUD nie zastępuje łatania podatności; profile są sugestią, decyzja należy do administratora sieci lokalnej"
+  - "NIST SP 1800-15B (05.2021) §4.1.1: reguły ograniczają ruch north/south (internet) i east/west (sieć lokalna)"
+  - "NIST SP 1800-15B (05.2021) §4.1.2: profil musi jawnie dopuszczać ruch z serwerem aktualizacji (przepływ upd dozwolony w każdej strefie IoT)"
+  - "NIST SP 1800-15B (05.2021) §3.4.1: przejęte urządzenie IoT atakuje inne urządzenia w sieci lokalnej (uzasadnienie osiągalności wewnątrz strefy)"
+  - "ETSI EN 303 645 V3.1.3 provision 5.3-15A i definicja „isolable” (§3.1): urządzenie bez aktualizacji powinno dać się odizolować"
+  - "ITU-T Y.2060 (06/2012) §8.3, §8.6: kontrola dostępu i AAA w warstwie sieci – punkt egzekwowania na routerze"
 
 # Strefy IoT dostępne przy danej liczbie sieci IoT na routerze (kolejność = kolejność przeszukiwania).
 networks:

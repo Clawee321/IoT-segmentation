@@ -66,6 +66,22 @@ def test_explain(dom7):
     assert an.explain("nas")["core"] is True
 
 
+def test_explain_sources():
+    from .helpers import scenario
+
+    scn = scenario([
+        {"id": "nas", "archetype": "nas", "room": "gab"},
+        {"id": "kam", "archetype": "cheap_cam", "room": "sal", "overrides": {"enc": "tls"}},
+    ])
+    crit = {c["criterion"]: c for c in analyze(scn).explain("kam")["criteria"]}
+    enc, cred = crit["Szyfrowanie"], crit["Hasła domyślne"]
+    assert enc["source"].startswith("ETSI EN 303 645 V3.1.3")
+    assert any(r.startswith("TS 103 701") for r in enc["refs"])
+    assert "5.5-1" in enc["level_note"]
+    assert enc["provenance"] == "tested" and enc["attribute_note"] is None  # nadpisanie egzemplarza
+    assert "5.1-1" in cred["level_note"] and "Hipoteza" in cred["attribute_note"]
+
+
 def test_deterministic_outputs(dom7):
     assert to_json(analyze(dom7)) == to_json(analyze(dom7))
 

@@ -14,9 +14,11 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
 - Zmiana modelu (wzoru, wag) wymaga aktualizacji `docs/model.md` i testów.
 
 ## Źródła referencyjne
-- ETSI EN 303 645 V3.1.3 (2024-09) – kryteria osi Z. Numery punktów w prototypie są z V2.1.1: DO WERYFIKACJI.
-- ETSI TR 103 621, TS 103 701 – przykłady wdrożeń i ocena zgodności.
-- ITU-T Y.2060, IoT-A ARM, IoT World Forum (7 poziomów) – uzasadnienie warstw i punktów egzekwowania.
+- ETSI EN 303 645 V3.1.3 (2024-09) – kryteria osi Z. Provisions sprawdzone z tekstem V3.1.3 (klauzule jak w V2.1.1;
+  provisions *Void* w V3.1.3 nie cytować). Zestawienie i stan weryfikacji wszystkich źródeł: `docs/sources.md`.
+- ETSI TS 103 701 V2.1.1 (2025-05) – grupy testów (proweniencja `tested`); ETSI TR 103 621 V2.1.1 (2025-07) – przykłady wdrożeń.
+- ITU-T Y.2060, IoT-A ARM, IoT World Forum (7 poziomów) – uzasadnienie warstw i punktów egzekwowania
+  (IoT-A i IoT World Forum: tekst niesprawdzony – TODO).
 - RFC 8520 (MUD), NIST SP 1800-15 – wzorzec kontraktów przepływów.
 - Cyber Resilience Act (UE 2024/2847) – aktualizacje, zgłaszanie podatności.
 

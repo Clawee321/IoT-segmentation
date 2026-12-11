@@ -5,7 +5,17 @@ aktualizacji tego pliku i testów (zob. CLAUDE.md).
 
 Wartości liczbowe są danymi, nie kodem: `data/rubric.yaml` (kryteria, skale, wagi, współczynniki,
 polityka stref) i `data/archetypes.yaml` (archetypy urządzeń). Każda z nich ma pole `source`;
-wartości bez źródła zewnętrznego są oznaczone jako **ZAŁOŻENIE**.
+wartości bez źródła zewnętrznego są oznaczone jako **ZAŁOŻENIE**. Zestawienie źródeł, stan ich
+weryfikacji i zmiany EN 303 645 V2.1.1 → V3.1.3: `docs/sources.md`.
+
+Pola uzasadnień (nie wpływają na wynik, są w `explain()` dla raportu i GUI):
+
+- kryterium: `source` (klauzula i provisions EN 303 645 V3.1.3), `refs` (grupy testów TS 103 701,
+  przykłady TR 103 621, CRA);
+- poziom skali: `note` – interpretacja poziomu przez provisions normy (ZAŁOŻENIE autorów);
+- atrybut archetypu: `note` – warunek archetypu (`declared`) albo podstawa hipotezy (`assumed`)
+  i sposób weryfikacji;
+- polityka stref: `zone_policy_source`, `zone_policy_refs` (RFC 8520, NIST SP 1800-15B, Y.2060).
 
 ## 1. Wejście
 
@@ -24,7 +34,7 @@ Proweniencja atrybutu: `declared` (dokumentacja producenta), `tested` (własny p
 
 | Symbol | Wzór | Źródło współczynników |
 |---|---|---|
-| Z | Σ wᵢ·pᵢ / Σ wᵢ, pᵢ – punkty wartości efektywnej kryterium | kryteria: EN 303 645 (numery punktów DO WERYFIKACJI z V3.1.3); wagi i punkty: ZAŁOŻENIE |
+| Z | Σ wᵢ·pᵢ / Σ wᵢ, pᵢ – punkty wartości efektywnej kryterium | kryteria: EN 303 645 V3.1.3 §5.1, §5.2, §5.3, §5.5/§5.8, §5.6, §5.9 (sprawdzone, `docs/sources.md` §2); wagi i punkty: ZAŁOŻENIE |
 | pewność | Σ wᵢ dla atrybutów declared/tested / Σ wᵢ; ≥ 0,6 wysoka, ≥ 0,3 średnia | ZAŁOŻENIE |
 | K | max punktów funkcji urządzenia | ZAŁOŻENIE |
 | R | (10 − Z) · (0,4 + 0,06 · K) | ZAŁOŻENIE, do kalibracji |
@@ -39,7 +49,8 @@ Wymagane przepływy wynikają z archetypu i konfiguracji egzemplarza (`engine/fl
 chmura producenta, aktualizacje (gdy wartość efektywna `upd` = auto), ruch z Rdzenia (VPN, casting/mDNS,
 sterowanie lokalne), zapis/odtwarzanie z NAS, radio Zigbee.
 
-Polityka stref (domyślnie „deny”, ZAŁOŻENIE; wzorzec: RFC 8520 MUD, NIST SP 1800-15 – TODO: wskazać sekcje):
+Polityka stref (domyślnie „deny”; przypisanie przepływów do stref: ZAŁOŻENIE; wzorzec: RFC 8520 §1.7, §4.5–4.8, §8;
+NIST SP 1800-15B §4.1.1–4.1.2 – szczegóły w `docs/sources.md` §4):
 
 | Strefa | chmura | aktualizacje | ruch z Rdzenia |
 |---|---|---|---|
@@ -48,7 +59,10 @@ Polityka stref (domyślnie „deny”, ZAŁOŻENIE; wzorzec: RFC 8520 MUD, NIST 
 | S3 · kwarantanna | tak | tak | wyjątek |
 
 Przepływ do NAS (IoT → Rdzeń) jest zawsze wyjątkiem. Radio Zigbee nigdy nie jest wyjątkiem.
-Urządzenia Zigbee nie mają adresu IP i dziedziczą strefę (pierwszego) huba.
+Urządzenia Zigbee nie mają adresu IP i dziedziczą strefę (pierwszego) huba (bramka jako jedyne przejście
+między warstwą urządzeń a siecią – ITU-T Y.2060 §8.4).
+
+Strefa S3 realizuje zalecenie EN 303 645 V3.1.3 5.3-15A: urządzenie bez aktualizacji powinno dać się odizolować.
 
 ## 4. Osiągalność i wpływ na system (I)
 
@@ -103,7 +117,8 @@ Rozważane i **pozostawione bez zmian** (celowe założenia, nie błędy):
 - Model nie liczy łańcuchów exploitów, eksfiltracji danych ani ataków radiowych na Zigbee.
 - Wyjątek do NAS daje zasięg tylko do NAS, bez dalszej propagacji w Rdzeniu.
 - Reguły nftables są szkicem do przeglądu, nie były testowane na routerze.
-- Numery punktów EN 303 645 pochodzą z V2.1.1 – **TODO: zweryfikować z V3.1.3 (2024-09)**.
+- Poziomy skal kryteriów są interpretacją provisions EN 303 645 V3.1.3 – norma nie definiuje skali 0–10.
+- Źródła IoT World Forum i IoT-A ARM nie zostały jeszcze sprawdzone z tekstem (TODO w `docs/sources.md`).
 
 ## 8. Test regresji
 

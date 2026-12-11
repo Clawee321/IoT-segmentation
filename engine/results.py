@@ -177,6 +177,7 @@ def explain(an: Analysis, device_id: str) -> dict[str, Any]:
     criteria = []
     for cs in m.trust.criteria:
         c = rub.criteria[cs.criterion]
+        tested = cs.criterion in d.overrides
         criteria.append({
             "criterion": c.label,
             "value": c.levels[cs.value].label,
@@ -186,6 +187,9 @@ def explain(an: Analysis, device_id: str) -> dict[str, Any]:
             "points": cs.points,
             "weight": cs.weight,
             "source": c.source,
+            "refs": list(c.refs),
+            "level_note": c.levels[cs.effective].note,
+            "attribute_note": None if tested else a.attributes[cs.criterion].note,
         })
     flows = []
     for f in p.flows[d.id]:

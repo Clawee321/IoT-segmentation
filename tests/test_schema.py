@@ -34,10 +34,52 @@ def test_every_rubric_value_has_source():
     assert all(cap.source for cap in rub.capabilities.values())
 
 
-def test_criteria_sources_marked_for_verification():
-    # Numery punktów EN 303 645 pochodzą z V2.1.1 – muszą mieć adnotację o weryfikacji z V3.1.3.
+# Provisions oznaczone w ETSI EN 303 645 V3.1.3 jako „Void” (zastąpione wariantami A/B) – nie wolno ich cytować.
+VOID_PROVISIONS_V313 = {"5.3-4", "5.3-6", "5.3-15", "5.6-4", "5.13-1"}
+
+
+def test_criteria_sources_cite_verified_v313():
+    import re
+
     for c in load_rubric().criteria.values():
-        assert "V3.1.3" in c.source and "TODO" in c.source
+        assert c.source.startswith("ETSI EN 303 645 V3.1.3 (2024-09)"), c.key
+        assert "TODO" not in c.source and "V2.1.1" not in c.source
+        cited = set(re.findall(r"\b5\.\d+-\d+[AB]?\b", c.source + " ".join(c.refs)))
+        assert cited, c.key
+        assert not cited & VOID_PROVISIONS_V313, (c.key, cited & VOID_PROVISIONS_V313)
+
+
+def test_criteria_have_test_procedures_and_level_notes():
+    for c in load_rubric().criteria.values():
+        assert any(r.startswith("TS 103 701") for r in c.refs), c.key
+        assert all(lv.note for lv in c.levels.values()), c.key
+
+
+def test_zone_policy_refs():
+    rub = load_rubric()
+    joined = " ".join(rub.zone_policy_refs)
+    assert "RFC 8520 §" in joined and "NIST SP 1800-15B" in joined
+    assert "TODO" not in rub.zone_policy_source
+
+
+def test_invalid_refs_is_error(tmp_path):
+    def broken(raw):
+        raw["criteria"]["cred"]["refs"] = "jeden tekst zamiast listy"
+        raw["zone_policy_refs"] = [""]
+
+    with pytest.raises(SchemaError) as exc:
+        load_rubric(_write_rubric(tmp_path, broken))
+    assert len(exc.value.errors) == 2
+
+
+def test_assessed_archetype_attributes_have_notes():
+    for a in ARCHETYPES.values():
+        if a.core:
+            continue
+        for ck, at in a.attributes.items():
+            assert at.note, (a.key, ck)
+            if at.provenance is Provenance.DECLARED:
+                assert "TS 103 701" in at.note or "Wynika z" in at.note, (a.key, ck)
 
 
 def test_missing_source_marked_as_assumption(tmp_path):

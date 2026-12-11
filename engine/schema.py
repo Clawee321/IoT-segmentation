@@ -69,6 +69,7 @@ class ScaleLevel:
     points: float
     label: str
     source: str
+    note: str | None = None  # odniesienie poziomu do wymagań źródła (np. provisions EN 303 645)
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,7 @@ class Criterion:
     source: str
     weight: Sourced
     levels: dict[str, ScaleLevel]
+    refs: tuple[str, ...] = ()  # źródła uzupełniające: procedury testów, przykłady, CRA
 
     @property
     def worst_key(self) -> str:
@@ -142,6 +144,7 @@ class Rubric:
     zone_policy_source: str
     networks: dict[int, tuple[str, ...]]
     warnings: tuple[str, ...] = ()
+    zone_policy_refs: tuple[str, ...] = ()
 
     def with_options(self, options: ModelOptions) -> "Rubric":
         return replace(self, model=replace(self.model, options=options))
@@ -285,6 +288,14 @@ class _Ctx:
             return {}
         return obj
 
+    def str_list(self, obj: Any, where: str) -> tuple[str, ...]:
+        if obj is None:
+            return ()
+        if not isinstance(obj, list) or not all(isinstance(x, str) and x.strip() for x in obj):
+            self.errors.append(f"{where}: oczekiwano listy niepustych tekstów")
+            return ()
+        return tuple(obj)
+
     def raise_if_errors(self) -> None:
         if self.errors:
             raise SchemaError(self.errors)
@@ -308,6 +319,7 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
                 points=ctx.number(lv.get("points"), f"{where}.scale.{lk}.points", 0, 10),
                 label=str(lv.get("label", lk)),
                 source=ctx.source(lv, f"{where}.scale.{lk}"),
+                note=lv.get("note"),
             )
         if not levels:
             ctx.errors.append(f"{where}: pusta skala")
@@ -317,6 +329,7 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
             source=ctx.source(c, where),
             weight=ctx.sourced(c.get("weight"), f"{where}.weight", 0, None),
             levels=levels,
+            refs=ctx.str_list(c.get("refs"), f"{where}.refs"),
         )
     if not criteria:
         ctx.errors.append("rubryka: brak kryteriów")
@@ -400,6 +413,7 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
             ctx.errors.append(f"networks.{n}: pusta lista stref")
         networks[n] = zs
 
+    zone_policy_refs = ctx.str_list(raw.get("zone_policy_refs"), "zone_policy_refs")
     ctx.raise_if_errors()
     return Rubric(
         criteria=criteria,
@@ -410,6 +424,7 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
         zone_policy_source=ctx.source({"source": raw.get("zone_policy_source")}, "polityka stref"),
         networks=networks,
         warnings=tuple(ctx.warnings),
+        zone_policy_refs=zone_policy_refs,
     )
 
 
