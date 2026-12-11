@@ -55,7 +55,7 @@ def assert_errors(r, status=422, contains=""):
 def test_health_and_root(client):
     assert client.get("/api/health").json()["status"] == "ok"
     r = client.get("/", follow_redirects=False)
-    assert r.status_code in (302, 307) and r.headers["location"] == "/ui/"
+    assert r.status_code in (302, 307) and r.headers["location"] == "/docs"
     assert client.get("/openapi.json").status_code == 200
 
 

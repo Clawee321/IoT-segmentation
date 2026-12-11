@@ -43,11 +43,12 @@ Studium przypadku: dom z 7 pomieszczeniami, 20 urządzeń (`scenarios/dom_rodzin
   i analizę wrażliwości (`--sweep`). Poprzedni model jest w tagu git `v1-pelny-model` – nie przywracać bez decyzji użytkownika.
 - API: FastAPI w `app/` – cienka warstwa nad silnikiem (bez logiki modelu), opis w `docs/api.md`.
   `app/service.py` nie zależy od FastAPI; testy `tests/test_api.py` porównują odpowiedzi API z wynikiem silnika.
-- Frontend: React 19 + TypeScript + Vite + Tailwind 4, źródła w `frontend/`, build do `app/static/` (w repozytorium,
-  serwowany pod `/ui/`), 2 widoki (Wynik, Dom), opis `docs/frontend.md`. Frontend NIE liczy modelu – edytuje scenariusz
-  i wyświetla odpowiedzi API. Kontrakt: `frontend/src/api/types.ts` (pola wymagane ↔ odpowiedzi API) i wywołania tylko
-  w `frontend/src/api/client.ts` – pilnuje `tests/test_frontend.py` (zmiana struktury odpowiedzi API → aktualizacja `types.ts`,
-  widoków i próbek w teście). Po zmianie źródeł: `npm run build` i zatwierdzić `app/static/`. Strefy w kolorach kategorialnych.
+- Interfejs: Streamlit w `ui/` (od 2026-12-11 zamiast frontendu React – ten jest w historii git), opis `docs/frontend.md`.
+  Korzysta z silnika przez `app.service` (nie przez HTTP). NIE liczy modelu – edytuje scenariusz i wyświetla `engine.Analysis`.
+  Zakładki: Przegląd (wskaźniki, strefy, rekomendacje), Schemat sieci (Graphviz DOT z `ui/diagram.py`: strefy, urządzenia,
+  przepływy wg statusu F1–F7, ścieżki ataku; widok płaskiej sieci), Urządzenia, Przepływy i ataki, Konfiguracja, Eksport.
+  Logika bez Streamlit w `ui/diagram.py` i `ui/tables.py` – testy `tests/test_ui.py` (schemat i tabele ↔ wynik silnika,
+  edycja konfiguracji, AppTest). Strefy w kolorach kategorialnych, kod strefy zawsze tekstem.
 
 ## Struktura repozytorium (docelowa)
 - `engine/` – czysty silnik bez UI (schemat, punktacja, reguły i ścieżki ataku `rules.py`, przepływy, wynik, eksporty)
@@ -55,18 +56,18 @@ Studium przypadku: dom z 7 pomieszczeniami, 20 urządzeń (`scenarios/dom_rodzin
 - `scenarios/` – 3 konfiguracje domów, każda profilowana pod jeden problem (`docs/model.md` §8): dom_rodzinny (referencyjny:
   NAS jako droga do Rdzenia, VPN vs chmura), kawalerka (1 sieć IoT), mieszkanie_zigbee (najsłabsze ogniwo huba, `tested`)
 - `tests/` – testy jednostkowe i scenariuszowe
-- `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`, warstwa usług `service.py`) i zbudowany frontend `app/static/`
-- `frontend/` – źródła interfejsu (React + TypeScript + Vite); `node_modules/` poza repozytorium
+- `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`) i warstwa usług `service.py` (bez FastAPI)
+- `ui/` – interfejs Streamlit (`streamlit_app.py`, schemat `diagram.py`, tabele i edycja `tables.py`, start `__main__.py`)
 - `docs/` – dokumentacja projektu
 - `prototype/` – pierwszy prototyp (materiał historyczny; model optymalizacyjny, nie rozwijać)
 
 ## Polecenia
-Stos: Python ≥ 3.11, PyYAML, pytest; API: FastAPI + uvicorn (dodatek `[api]`, testy: httpx2). Środowisko w `.venv` (Windows: `.venv\Scripts\python.exe`).
+Stos: Python ≥ 3.11, PyYAML, pytest; API: FastAPI + uvicorn (dodatek `[api]`, testy: httpx2); GUI: Streamlit + pandas (dodatek `[ui]`). Środowisko w `.venv` (Windows: `.venv\Scripts\python.exe`).
 - Instalacja: `python -m venv .venv` i `.venv\Scripts\python.exe -m pip install -e ".[dev]"`
 - Testy: `.venv\Scripts\python.exe -m pytest`
 - Analiza: `.venv\Scripts\python.exe -m engine scenarios/dom_rodzinny.yaml [--format md|json|nft] [--networks 3] [-o plik]`
-- API + frontend: `.venv\Scripts\python.exe -m app [--port 8000] [--reload]` → http://127.0.0.1:8000/ (GUI), /docs (OpenAPI)
-- Frontend (Node ≥ 20, w `frontend/`): `npm install`, `npm run dev` (http://127.0.0.1:5173/ui/, wymaga działającego `python -m app`), `npm run build` (typy + build do `app/static/`), `npm test` (vitest)
+- Interfejs: `.venv\Scripts\python.exe -m ui [--server.port 8501]` → http://127.0.0.1:8501/ (bez Node, bez działającego API)
+- API: `.venv\Scripts\python.exe -m app [--port 8000] [--reload]` → http://127.0.0.1:8000/docs (OpenAPI)
 
 ## Konwencje
 - Silnik deterministyczny: stałe ziarno, wynik zależy tylko od wejścia.

@@ -12,8 +12,8 @@ silnika dla tego samego wejścia.
 .venv\Scripts\python.exe -m app [--host 127.0.0.1] [--port 8000] [--reload]
 ```
 
-Interfejs w przeglądarce: `http://127.0.0.1:8000/` (→ `/ui/`, opis w `docs/frontend.md`). Dokumentacja interaktywna
-(OpenAPI): `http://127.0.0.1:8000/docs`. Domyślnie serwer nasłuchuje tylko lokalnie; API nie ma uwierzytelniania
+Dokumentacja interaktywna (OpenAPI): `http://127.0.0.1:8000/docs` (`/` przekierowuje na nią). Interfejs
+graficzny to osobna aplikacja Streamlit (`python -m ui`, `docs/frontend.md`) – nie korzysta z API HTTP, tylko z `app.service`. Domyślnie serwer nasłuchuje tylko lokalnie; API nie ma uwierzytelniania
 ani CORS – nie wystawiać go poza komputer bez dodatkowej warstwy.
 
 ## Punkty końcowe

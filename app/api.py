@@ -1,7 +1,8 @@
 """API HTTP frameworku segmentacji (FastAPI) – cienka warstwa nad silnikiem `engine`.
 
-Uruchomienie: `python -m app` (domyślnie http://127.0.0.1:8000: interfejs /ui/, dokumentacja API /docs).
-Opis punktów końcowych: docs/api.md; frontend (React, źródła w frontend/, zbudowany do app/static/): docs/frontend.md.
+Uruchomienie: `python -m app` (domyślnie http://127.0.0.1:8000: dokumentacja API /docs).
+Opis punktów końcowych: docs/api.md. Interfejs graficzny to osobna aplikacja Streamlit (`python -m ui`,
+docs/frontend.md) – korzysta z silnika przez `app.service`, nie przez HTTP.
 """
 
 from __future__ import annotations
@@ -12,7 +13,6 @@ from typing import Any
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
 
 from engine import SchemaError, Scenario
 
@@ -20,7 +20,6 @@ from . import service as svc
 from .models import AnalysisFormat, AnalyzeRequest, ScenarioOptions
 
 API_VERSION = "0.2.0"
-STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def _text(text: str, fmt: str) -> Response:
@@ -73,7 +72,7 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
-        return RedirectResponse("/ui/")
+        return RedirectResponse("/docs")
 
     @app.get("/api/health", tags=["informacje"], summary="Stan usługi")
     def health() -> dict[str, Any]:
@@ -122,10 +121,6 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
     def explain(device_id: str, req: ScenarioOptions) -> dict[str, Any]:
         an = svc.run_analysis(scenario_from(req))
         return svc.explain_device(an, device_id)
-
-    # --- frontend (zbudowany React z frontend/, bez logiki modelu – docs/frontend.md) ---
-
-    app.mount("/ui", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
 
     return app
 
