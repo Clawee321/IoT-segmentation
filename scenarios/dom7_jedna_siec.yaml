@@ -1,0 +1,6 @@
+# Wariant (pokaz 2 prototypu): jedna sieć IoT zamiast trzech
+# (typowy router z siecią gościnną dla wszystkich urządzeń).
+extends: dom7.yaml
+name: "Dom z 7 pomieszczeniami – jedna sieć IoT"
+settings:
+  iot_networks: 1

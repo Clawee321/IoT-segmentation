@@ -1,0 +1,477 @@
+<title>Segmentacja domu IoT</title>
+<meta name="claude:search" content="Narzędzie do oceny i segmentacji sieci domu inteligentnego. Edytuje się dom z siedmioma pomieszczeniami i archetypami urządzeń IoT, a strona liczy punkty zaufania, konsekwencji i ryzyka, przydziela strefy sieci, wylicza wyjątki przepływów i szkic reguł zapory. Rzut domu pokolorowany strefami jak mapa zagospodarowania, z tabelami wyników, wykresem przed i po oraz edytorem rubryki.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: narzędzie analityczne do projektu z bezpieczeństwa IoT
+   IDEA plan zagospodarowania: rzut domu pokolorowany strefami sieci jak mapa stref
+   PICTURE rzut 7 pomieszczeń z urządzeniami w kolorach stref, przeliczany na żywo; w wynikach wykres przed/po
+   COLOUR biel, atrament #14110f, ultramaryna #1d2bd8 (Rdzeń i akcent), zieleń, bursztyn, czerwień stref
+   TYPE Spectral 500 + Inter
+   LAYOUT laptop: rzut ~63% + panel wyników i edycji; telefon: tytuł, rzut, panel */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mu:light-dark(#5f5a68,#a5a3b5);--ln:light-dark(#dedce4,#2b2d41);--sf:light-dark(#f5f5f9,#15172b);--ac:light-dark(#1d2bd8,#8d96ff);--onac:light-dark(#ffffff,#0d0e18);--C:light-dark(#1d2bd8,#8d96ff);--S1:light-dark(#15754a,#4cc38a);--S2:light-dark(#975700,#eda64a);--S3:light-dark(#bf2929,#ff8076);--F:light-dark(#6f6a78,#9c9aac);--X:light-dark(#6f6a78,#9c9aac)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{padding-top:22px;border-bottom:1px solid var(--ln)}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:clamp(22px,2.6vw,30px);margin:0 0 14px;max-width:34ch}
+h3{font-size:15px;margin:0 0 8px;font-weight:600}
+p{margin:0 0 10px}
+.sub{color:var(--mu);margin:6px 0 0;max-width:62ch}
+.mu{color:var(--mu)}.sm{font-size:13px}
+.hd{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:flex-end}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}
+input,select,textarea,button{font:inherit;color:var(--ink)}
+select,input[type=text],input[type=number],textarea{background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:6px 8px;min-height:38px;font-size:16px}
+textarea{width:100%;font:13px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
+button{background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:7px 12px;cursor:pointer;min-height:38px;font-size:14px}
+button:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.lam input{width:210px;accent-color:var(--ac);min-height:28px}
+.ends{display:flex;justify-content:space-between;font-size:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tabs{display:flex;gap:2px;overflow-x:auto;margin-top:14px}
+.tabs button{flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 12px;white-space:nowrap;color:var(--mu)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ac);font-weight:600}
+main{padding-block:24px 72px}
+.split{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.split,.grid2{grid-template-columns:minmax(0,1fr)}}
+.plan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"syp dzi laz gab" "prz sal sal kuc";border:1.5px solid var(--ink)}
+.room{box-shadow:inset 0 0 0 1.5px var(--ink);padding:12px 10px;min-height:210px}
+.room h3{font-family:Spectral,Georgia,serif;font-weight:500;font-size:17px;margin-bottom:8px}
+.r-syp{grid-area:syp}.r-dzi{grid-area:dzi}.r-laz{grid-area:laz}.r-gab{grid-area:gab}.r-prz{grid-area:prz}.r-sal{grid-area:sal}.r-kuc{grid-area:kuc}
+.r-sal .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+@media(max-width:600px){.plan{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"syp dzi" "laz gab" "prz kuc" "sal sal"}.room{min-height:0}}
+.chips{display:flex;flex-direction:column;gap:6px}
+.chip{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;align-items:baseline;text-align:left;padding:5px 7px;min-height:0;border:1px solid color-mix(in srgb,var(--z) 45%,transparent);border-left:5px solid var(--z);background:color-mix(in srgb,var(--z) 9%,var(--bg));border-radius:4px;font-size:13px;width:100%}
+.chip span{overflow-wrap:anywhere}
+.chip small{color:var(--z);font-weight:600;white-space:nowrap;font-size:12px}
+.chip.zb{border-style:dashed;border-left-style:solid}
+.chip.on{outline:2px solid var(--ink);outline-offset:1px}
+.z-C{--z:var(--C)}.z-S1{--z:var(--S1)}.z-S2{--z:var(--S2)}.z-S3{--z:var(--S3)}.z-F{--z:var(--F)}.z-X{--z:var(--X)}
+.cap{margin:8px 0 16px;font-size:13px;color:var(--mu)}
+.side{display:flex;flex-direction:column;gap:16px}
+.card{border:1px solid var(--ln);border-radius:8px;padding:14px 16px;background:var(--bg)}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.kpi>div{background:var(--bg);padding:10px 12px}
+.kpi b{display:block;font-size:clamp(15px,4.2vw,20px);font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.kpi span{font-size:13px;color:var(--mu);display:block;line-height:1.3}
+.kpi .big{grid-column:1/-1;background:var(--ac);color:var(--onac)}
+.kpi .big b{font-family:Spectral,Georgia,serif;font-weight:500;font-size:clamp(30px,3.6vw,40px);letter-spacing:-.02em}
+.kpi .big span{color:inherit;opacity:.88}
+.kpi .dl{font-size:13px;color:var(--mu);font-weight:500}
+.kpi.wide{grid-template-columns:repeat(auto-fit,minmax(10em,1fr));margin-bottom:20px}
+.lg{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--ln)}
+.lg:first-of-type{border-top:0}
+.lg i{width:14px;height:14px;border-radius:3px;background:var(--z);margin-top:3px}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
+.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.ck input{width:18px;height:18px;accent-color:var(--ac)}
+.edh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:10px}
+.edh h3{font-family:Spectral,Georgia,serif;font-weight:500;font-size:20px;margin:0}
+details{margin:6px 0 10px}summary{cursor:pointer;font-size:14px;padding:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--ln);padding-top:10px}
+.add{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+@media(max-width:600px){.add{grid-template-columns:minmax(0,1fr)}}
+.demo{display:block;width:100%;text-align:left;margin-top:8px}
+.demo b{display:block;font-weight:600}.demo span{font-size:13px;color:var(--mu)}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--mu)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.r{cursor:pointer}tr.r:hover{background:var(--sf)}tr.on{background:color-mix(in srgb,var(--ac) 9%,var(--bg))}
+.zt{display:inline-block;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--z) 14%,var(--bg));color:var(--z);font-weight:600;font-size:13px;white-space:nowrap}
+.ev{font-size:12px;padding:0 6px;border-radius:10px;border:1px solid var(--ln);white-space:nowrap;color:var(--mu)}
+.ev-u{color:var(--S3);border-color:currentColor}.ev-t{color:var(--S1);border-color:currentColor}.ev-d{color:var(--ac);border-color:currentColor}
+.ok{color:var(--S1);font-weight:600}.no{color:var(--mu)}.ex{color:var(--S2);font-weight:600}
+.fig{display:flex;flex-direction:column;gap:2px}
+.db{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;padding:3px 4px;cursor:pointer;border-radius:4px;background:none;border:0;min-height:0;text-align:left;width:100%}
+.db:hover,.db.on{background:var(--sf)}
+.dn{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk{position:relative;height:18px}
+.trk::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--ln)}
+.trk i{position:absolute;top:50%}
+.ln{height:4px;margin-top:-2px;background:color-mix(in srgb,var(--z) 40%,transparent)}
+.dot{width:12px;height:12px;border-radius:50%;margin:-6px 0 0 -6px;background:var(--z)}
+.dot.fl{background:var(--bg);border:2px solid var(--F)}
+.dv{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mu);text-align:right}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mu);margin:4px 0 10px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+@media(max-width:600px){.db{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 4.8em;gap:8px}table{font-size:13px}th,td{padding:6px 5px}}
+.ver{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-top:20px}
+.ver>div{flex:1 1 320px}
+ul{margin:0 0 10px;padding-left:20px}li{margin-bottom:4px}
+pre{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:12px 14px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,monospace;margin:0}
+.rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:20px}
+.pv{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:6px 10px;align-items:center;font-size:14px}
+.pv.capg{grid-template-columns:repeat(auto-fit,minmax(9em,1fr) 5em)}
+.model{background:var(--sf);border:0}
+.model p{font-variant-numeric:tabular-nums}
+.archt select{display:block;width:100%;min-width:9em;margin-bottom:4px}
+.archt select.evs{font-size:14px;min-height:32px;color:var(--mu)}
+.file{display:inline-flex;flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;border:1px solid var(--ln);border-radius:6px;padding:4px 10px;cursor:pointer;min-height:38px}
+.file input{max-width:190px;font-size:13px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;max-width:min(92vw,520px)}
+.lead{max-width:70ch}
+</style>
+
+<header class="band top">
+  <div class="hd">
+    <div><h1>Segmentacja domu IoT</h1><p class="sub">Prototyp frameworku: archetypy urządzeń → punkty → strefy sieci → przepływy. Dom przykładowy z 7 pomieszczeniami; wartości archetypów to hipotezy do uzasadnienia.</p></div>
+    <div class="ctl">
+      <label class="lam" for="lam"><span>Waga tarcia λ: <b id="lv">1,0</b></span><input id="lam" type="range" min="0" max="3" step="0.1" value="1"><span class="ends"><span>bezpieczeństwo</span><span>wygoda</span></span></label>
+      <label for="kz">Sieci IoT na routerze<select id="kz"><option value="3">3 (S1, S2, S3)</option><option value="2">2 (S1, S3)</option><option value="1">1 (jedna sieć IoT)</option></select></label>
+      <div class="btns"><button data-act="snap">Zapisz jako wariant A</button><button data-act="clr" id="clrb">Usuń wariant A</button><button data-act="undo" id="undob">Cofnij</button></div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Widoki"></nav>
+</header>
+<main class="band" id="m"><p class="mu">Ładowanie modelu…</p></main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=x=>(Math.round(x*10)/10).toFixed(1).replace('.',',');
+const f2=x=>(+x).toFixed(2).replace('.',',');
+const f0=x=>String(Math.round(x));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const clampN=(v,lo,hi,d)=>{const n=parseFloat(String(v).replace(',','.'));return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d};
+const CR=['cred','upd','vuln','enc','surf','res'];
+const EVL={d:'deklarowane',t:'sprawdzone',a:'założone',u:'nieznane'};
+const ROOMS=[['prz','Przedpokój'],['sal','Salon'],['kuc','Kuchnia'],['syp','Sypialnia'],['dzi','Pokój dziecka'],['gab','Gabinet'],['laz','Łazienka']];
+const RN=Object.fromEntries(ROOMS);
+const CAPL={video:'obraz',mic:'mikrofon',lock:'dostęp fizyczny',presence:'obecność',appliance:'AGD',light:'oświetlenie',media:'multimedia',hub:'bramka',data:'dane domowników',client:'kontroler'};
+const ZN={C:'Rdzeń',S1:'S1 · zaufane',S2:'S2 · lokalne',S3:'S3 · kwarantanna',F:'płaska sieć',X:'brak huba'};
+const POL={S1:{cloud:1,upd:1,cli:0+1},S2:{cloud:0,upd:1,cli:1},S3:{cloud:1,upd:1,cli:0}};
+const AVAIL={3:['S1','S2','S3'],2:['S1','S3'],1:['S3']};
+const TABS=[['plan','Plan domu'],['wyn','Wyniki'],['flow','Przepływy'],['arch','Archetypy'],['rub','Rubryka'],['prj','Projekt']];
+const zz=(...p)=>Object.fromEntries(CR.map((k,i)=>[k,p[i].split(' ')]));
+
+const RUB0={crit:{
+ cred:{lab:'Hasła domyślne',w:.2,src:'EN 303 645, §5.1',v:{universal:[0,'uniwersalne'],unique:[6,'unikalne dla egzemplarza'],forced:[10,'zmiana wymuszona']}},
+ upd:{lab:'Aktualizacje',w:.2,src:'EN 303 645, §5.3',v:{none:[0,'brak'],manual:[4,'ręczne'],auto:[9,'automatyczne, podpisane']}},
+ vuln:{lab:'Zgłaszanie podatności',w:.15,src:'EN 303 645, §5.2',v:{absent:[0,'brak polityki'],partial:[5,'kontakt bez polityki'],published:[10,'opublikowana polityka']}},
+ enc:{lab:'Szyfrowanie',w:.2,src:'EN 303 645, §5.5',v:{none:[0,'brak'],partial:[4,'częściowe'],tls:[9,'uwierzytelnione']}},
+ surf:{lab:'Powierzchnia ataku',w:.15,src:'EN 303 645, §5.6',v:{many:[2,'wiele usług'],some:[6,'kilka usług'],min:[10,'minimalna']}},
+ res:{lab:'Działanie bez internetu',w:.1,src:'EN 303 645, §5.9',v:{none:[0,'nie działa'],partial:[5,'częściowo'],full:[10,'w pełni']}}},
+ cap:{video:9,mic:8,lock:10,presence:5,appliance:4,light:2,media:5,hub:7,data:10,client:9},gate:6};
+
+const ARCH0={
+ cheap_cam:{n:'Tania kamera Wi‑Fi, tylko chmura',conn:'wifi',cl:'only',cap:['video','mic'],z:zz('universal a','none a','absent a','partial u','many a','none a')},
+ local_cam:{n:'Kamera z RTSP/ONVIF',conn:'wifi',cl:'hyb',cap:['video','mic'],loc:1,nas:1,z:zz('forced d','auto d','published d','tls d','some a','full d')},
+ cheap_bulb:{n:'Tania żarówka Wi‑Fi',conn:'wifi',cl:'only',cap:['light'],z:zz('unique a','none a','absent a','partial a','some a','none a')},
+ zb_bulb:{n:'Żarówka Zigbee',conn:'zigbee',cap:['light'],z:zz('unique d','manual a','partial a','tls d','min d','full d')},
+ sensor:{n:'Czujnik Zigbee (ruch, drzwi)',conn:'zigbee',cap:['presence'],z:zz('unique d','manual a','partial a','tls d','min d','full d')},
+ hub:{n:'Hub Zigbee',conn:'eth',cl:'hyb',cap:['hub'],loc:1,cli:1,hub:1,cliLab:'aplikacja lokalna i wykrywanie (mDNS)',z:zz('forced d','auto d','published d','tls d','some a','partial d')},
+ lock:{n:'Zamek drzwi Wi‑Fi',conn:'wifi',cl:'hyb',cap:['lock'],loc:1,z:zz('forced d','auto d','published d','tls d','min a','partial d')},
+ speaker:{n:'Głośnik z asystentem',conn:'wifi',cl:'only',cap:['mic'],cli:1,cliLab:'casting i wykrywanie (mDNS)',z:zz('forced d','auto d','published d','tls d','some a','none d')},
+ tv:{n:'Smart TV',conn:'wifi',cl:'only',cap:['media','mic'],cli:1,nas:1,cliLab:'casting z telefonu (mDNS)',z:zz('unique a','manual a','partial a','tls a','many a','partial a')},
+ appliance:{n:'Pralka Wi‑Fi',conn:'wifi',cl:'only',cap:['appliance'],z:zz('unique a','manual a','partial a','partial a','some a','full a')},
+ nas:{n:'NAS domowy',conn:'eth',core:1,cap:['data'],z:zz('forced d','auto d','published d','tls d','some d','full d')},
+ pc:{n:'Komputer lub telefon',conn:'wifi',core:1,cap:['client'],z:zz('forced d','auto d','published d','tls d','some d','full d')}};
+
+const D0=[['zamek','lock','prz'],['kamera_wejscie','cheap_cam','prz'],['czujnik_drzwi','sensor','prz'],
+ ['hub','hub','sal',{remote:'none',local:true}],['glosnik','speaker','sal'],['tv','tv','sal',{nas:true}],['lampa_salon','zb_bulb','sal'],['zarowka_salon','cheap_bulb','sal'],['telefon','pc','sal'],
+ ['pralka','appliance','kuc'],['lampa_kuchnia','zb_bulb','kuc'],
+ ['zarowka_sypialnia','cheap_bulb','syp'],['czujnik_sypialnia','sensor','syp'],
+ ['niania','cheap_cam','dzi'],['zarowka_dziecko','cheap_bulb','dzi'],
+ ['nas','nas','gab'],['laptop','pc','gab'],['kamera_gabinet','local_cam','gab'],
+ ['czujnik_lazienka','sensor','laz'],['lampa_lazienka','zb_bulb','laz']];
+
+const KEY='iot-seg-v2';
+let st,hist=[],tab='plan',sel='kamera_wejscie',snap=null,vres=null,ioText='',resetArm=false,toastT;
+const fresh=()=>({dev:D0.map(([id,a,room,o])=>Object.assign({id,a,room,remote:'relay',local:false,nas:false,ov:{}},o||{})),arch:clone(ARCH0),rub:clone(RUB0),lam:1,k:3});
+const A=d=>st.arch[d.a];
+const lab=d=>d.id.replace(/_/g,' ');
+const attr=(d,k)=>d.ov&&d.ov[k]?[d.ov[k],'t']:A(d).z[k];
+const minP=c=>Math.min(...Object.values(c.v).map(x=>x[0]));
+const confL=c=>c>=.6?'wysoka':c>=.3?'średnia':'niska';
+const pl=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?b:c;
+
+function okRub(r){return !!(r&&r.crit&&r.cap&&typeof r.gate==='number'&&CR.every(k=>{const c=r.crit[k];return c&&typeof c.w==='number'&&typeof c.src==='string'&&c.v&&Object.keys(RUB0.crit[k].v).every(v=>Array.isArray(c.v[v])&&typeof c.v[v][0]==='number'&&typeof c.v[v][1]==='string')}))}
+function okArch(a,rub){return !!(a&&typeof a.n==='string'&&Array.isArray(a.cap)&&['wifi','eth','zigbee'].includes(a.conn)&&a.z&&CR.every(k=>Array.isArray(a.z[k])&&rub.crit[k].v[a.z[k][0]]&&EVL[a.z[k][1]]))}
+function valid(o){try{
+ if(!o||!Array.isArray(o.dev))return null;
+ const rub=okRub(o.rub)?o.rub:clone(RUB0);CR.forEach(k=>{rub.crit[k].lab=String(rub.crit[k].lab||RUB0.crit[k].lab)});
+ const arch=clone(ARCH0);
+ if(o.arch&&typeof o.arch==='object')for(const[k,v]of Object.entries(o.arch))if(/^[\w-]{1,40}$/.test(k)&&okArch(v,rub))arch[k]=v;
+ const ids=new Set(),dev=[];
+ for(const d of o.dev){if(!d||!arch[d.a])continue;const id=String(d.id||'').replace(/[^\w-]/g,'_').slice(0,40);if(!id||ids.has(id))continue;ids.add(id);
+  const ov={};if(d.ov&&typeof d.ov==='object')CR.forEach(k=>{if(rub.crit[k].v[d.ov[k]])ov[k]=d.ov[k]});
+  dev.push({id,a:d.a,room:RN[d.room]?d.room:'sal',remote:['relay','vpn','none'].includes(d.remote)?d.remote:'relay',local:!!d.local,nas:!!d.nas,ov})}
+ return {dev,arch,rub,lam:clampN(o.lam,0,3,1),k:[1,2,3].includes(+o.k)?+o.k:3}}catch(_){return null}}
+function load(){try{const s=localStorage.getItem(KEY);if(s){const v=valid(JSON.parse(s));if(v)return v}}catch(_){}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}}
+function push(){hist.push(JSON.stringify(st));if(hist.length>40)hist.shift()}
+
+function zScore(d,zd){let sw=0,s=0,kn=0;CR.forEach(k=>{const c=st.rub.crit[k],[v,e]=attr(d,k),p=e==='u'?minP(c):c.v[v][0];sw+=c.w;s+=c.w*p;if(e==='d'||e==='t')kn+=c.w});
+ return {Z:Math.max(0,Math.min(10,(sw?s/sw:0)+(zd||0))),conf:sw?kn/sw:0}}
+function flows(d){const a=A(d),f=[];if(a.core)return f;
+ if(a.conn==='zigbee')return [{t:'radio',lab:'sieć Zigbee do huba',port:'IEEE 802.15.4'}];
+ if(a.cl==='only'||(a.cl==='hyb'&&d.remote==='relay'))f.push({t:'cloud',lab:a.cl==='only'?'chmura producenta (funkcje podstawowe)':'zdalny dostęp przez chmurę producenta',port:'tcp/443'});
+ if(a.cl==='hyb'&&d.remote==='vpn')f.push({t:'cli',lab:'dostęp zdalny przez VPN domowy (z Rdzenia)',port:'VPN → LAN'});
+ if(attr(d,'upd')[0]==='auto')f.push({t:'upd',lab:'pobieranie aktualizacji',port:'tcp/443'});
+ if(a.cli)f.push({t:'cli',lab:a.cliLab||'wykrywanie z Rdzenia (mDNS)',port:'mDNS + tcp'});
+ if(a.loc&&d.local)f.push({t:'cli',lab:'sterowanie i podgląd lokalny',port:a.cap.includes('video')?'tcp/554 RTSP':'API lokalne'});
+ if(a.nas&&d.nas)f.push({t:'nas',lab:a.cap.includes('video')?'zapis nagrań na NAS':'odtwarzanie z NAS',port:'tcp/445'});
+ return f}
+function prep(zd){zd=zd||{};const m={},fl={},hub=st.dev.find(d=>A(d).hub);
+ st.dev.forEach(d=>{const a=A(d),{Z,conf}=zScore(d,zd[d.id]),K=Math.max(0,...a.cap.map(c=>+st.rub.cap[c]||0)),zb=a.conn==='zigbee';
+  const E=zb?.35:a.cl==='only'?1:({relay:1,vpn:.55,none:.35})[d.remote]??1;
+  m[d.id]={Z,K,E,R:(10-Z)*(.4+.06*K),conf,core:!!a.core,zb};fl[d.id]=flows(d)});
+ const mov=st.dev.filter(d=>!m[d.id].core&&!m[d.id].zb).map(d=>d.id),cand={};
+ mov.forEach(id=>{cand[id]=AVAIL[st.k].filter(z=>z!=='S1'||m[id].Z>=st.rub.gate)});
+ const nasDev=st.dev.find(d=>m[d.id].core&&A(d).cap.includes('data'));
+ return {m,fl,hub:hub&&hub.id,mov,cand,nas:nasDev&&nasDev.id}}
+function evalA(S,asg,flat){const zo={},zK={},zN={};
+ st.dev.forEach(d=>{const mm=S.m[d.id],z=flat?'F':mm.core?'C':mm.zb?(S.hub?asg[S.hub]:null):asg[d.id];zo[d.id]=z;if(z){zK[z]=(zK[z]||0)+mm.K;zN[z]=(zN[z]||0)+1}});
+ const toNas={};if(!flat&&S.nas)st.dev.forEach(d=>{if(!S.m[d.id].core&&zo[d.id]&&S.fl[d.id].some(x=>x.t==='nas'))toNas[zo[d.id]]=1});
+ let sr=0,sf=0;const per={};
+ st.dev.forEach(d=>{const mm=S.m[d.id],z=zo[d.id];if(mm.core)return;
+  if(!z){const r=mm.R*mm.E;per[d.id]={r,f:0,I:0,n:0,core:0,ex:[],z:'X'};sr+=r;zo[d.id]='X';return}
+  let k=zK[z]-mm.K,n=zN[z]-1,core=flat?1:0;
+  if(toNas[z]){k+=S.m[S.nas].K;n+=1;core=1}
+  const I=Math.min(3,k/40+core),ex=flat?[]:S.fl[d.id].filter(x=>x.t==='nas'||(x.t!=='radio'&&!POL[z][x.t])),r=mm.R*mm.E*(1+I);
+  per[d.id]={r,f:ex.length,I,n,core,ex,z};sr+=r;sf+=ex.length});
+ return {sr,sf,per,zo,toNas,J:sr+st.lam*sf}}
+function local(S,asg){let cur=evalA(S,asg).J;const zs=AVAIL[st.k];
+ for(let p=0;p<60;p++){let ch=0;
+  S.mov.forEach(id=>{const old=asg[id];let b=old,bj=cur;
+   S.cand[id].forEach(z=>{if(z===old)return;asg[id]=z;const j=evalA(S,asg).J;if(j<bj-1e-9){bj=j;b=z}});
+   asg[id]=b;if(b!==old){ch=1;cur=bj}});
+  zs.forEach(a=>zs.forEach(b=>{if(a===b)return;
+   [0,1].forEach(swap=>{const mem=S.mov.filter(id=>asg[id]===a&&S.cand[id].includes(b));if(!mem.length)return;
+    const oth=swap?S.mov.filter(id=>asg[id]===b&&S.cand[id].includes(a)):[];
+    mem.forEach(id=>asg[id]=b);oth.forEach(id=>asg[id]=a);
+    const j=evalA(S,asg).J;if(j<cur-1e-9){cur=j;ch=1}else{mem.forEach(id=>asg[id]=a);oth.forEach(id=>asg[id]=b)}})}));
+  if(!ch)break}
+ return cur}
+function solve(zd){const S=prep(zd),zs=AVAIL[st.k];let best=null,bj=Infinity;
+ const starts=[id=>'S3',...zs.filter(z=>z!=='S3').map(z=>id=>S.cand[id].includes(z)?z:'S3'),id=>S.cand[id][0]];
+ let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ for(let r=0;r<4;r++)starts.push(id=>S.cand[id][Math.floor(rnd()*S.cand[id].length)]);
+ starts.forEach(f=>{const asg={};S.mov.forEach(id=>asg[id]=f(id));const j=local(S,asg);if(j<bj-1e-9){bj=j;best=asg}});
+ best=best||{};return {S,asg:best,e:evalA(S,best),fl:evalA(S,best,true)}}
+function exhaustive(){const S=prep(),ids=S.mov,N=ids.reduce((p,id)=>p*S.cand[id].length,1);
+ if(N>300000)return {N,skip:1};
+ const asg={};let best=Infinity,ba=null;
+ for(let c=0;c<N;c++){let r=c;ids.forEach(id=>{const L=S.cand[id];asg[id]=L[r%L.length];r=Math.floor(r/L.length)});
+  const j=evalA(S,asg).J;if(j<best-1e-9){best=j;ba=Object.assign({},asg)}}
+ return {N,best,ba}}
+function sensitivity(R){const out={};R.S.mov.forEach(id=>{const z=R.asg[id],lo=solve({[id]:-1}).asg[id],hi=solve({[id]:1}).asg[id];
+ out[id]=lo===z&&hi===z?'stabilna':[lo!==z?`Z−1 → ${lo}`:'',hi!==z?`Z+1 → ${hi}`:''].filter(Boolean).join(', ')});return out}
+function kpis(R){const iot=st.dev.filter(d=>!R.S.m[d.id].core),av=f=>iot.length?iot.reduce((s,d)=>s+f(d),0)/iot.length:0;
+ return {fr:R.fl.sr,sr:R.e.sr,sf:R.e.sf,red:R.fl.sr?100*(1-R.e.sr/R.fl.sr):0,bf:av(d=>R.fl.per[d.id].n),bs:av(d=>R.e.per[d.id].n),cf:iot.filter(d=>R.fl.per[d.id].core).length,cs:iot.filter(d=>R.e.per[d.id].core).length,n:iot.length,J:R.e.J}}
+function mkSnap(label){const R=solve(),per={};st.dev.forEach(d=>{if(R.e.per[d.id])per[d.id]={z:R.e.zo[d.id],r:R.e.per[d.id].r}});return {label,K:kpis(R),per}}
+
+const sel_=(opts,val,attrs)=>`<select ${attrs}>`+opts.map(([v,t])=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(t)}</option>`).join('')+'</select>';
+const aOpts=()=>Object.entries(st.arch).map(([k,a])=>[k,a.n]);
+const zt=z=>`<span class="zt z-${z}">${esc(ZN[z]||z)}</span>`;
+const zDesc=z=>({C:'Zasoby domowników. Inicjuje ruch do S1 i S2; do S3 tylko przez wyjątek.',S1:`Urządzenia z Z ≥ ${st.rub.gate}. Internet przez allowlistę producentów, sterowanie z Rdzenia.`,S2:'Bez internetu poza serwerami aktualizacji. Sterowanie z Rdzenia.',S3:'Tylko chmura producenta. Brak ruchu z Rdzenia.'})[z];
+
+function chip(R,d){const z=R.e.zo[d.id]||'X',zb=R.S.m[d.id].zb;return `<button class="chip z-${z}${zb?' zb':''}${sel===d.id?' on':''}" data-act="sel" data-id="${esc(d.id)}"><span>${esc(lab(d))}</span><small>${zb?'↳ hub · ':''}${z==='X'?'brak huba':z}</small></button>`}
+function vKpi(R){const K=kpis(R);
+ return `<div class="kpi"><div class="big"><span>Ryzyko łączne: płaska sieć → po segmentacji</span><b>${f0(K.fr)} → ${f0(K.sr)}</b><span>−${f0(K.red)}% przy ${K.sf} ${K.sf===1?'wyjątku':'wyjątkach'} przepływów</span></div>
+ <div><b>${f1(K.bf)} → ${f1(K.bs)}</b><span>śr. promień rażenia (urządzeń)</span></div><div><b>${K.cf} → ${K.cs}</b><span>urządzeń IoT z drogą do Rdzenia</span></div><div><b>${K.n}</b><span>urządzeń IoT ocenionych</span></div></div>`}
+function vLegend(R){return `<div class="card"><h3>Strefy</h3>${['C',...AVAIL[st.k]].map(z=>{const n=st.dev.filter(d=>R.e.zo[d.id]===z).length;return `<div class="lg z-${z}"><i></i><div><b>${ZN[z]}</b> <span class="mu sm">${n} urz.</span><div class="mu sm">${zDesc(z)}</div></div></div>`}).join('')}</div>`}
+function vEdit(R){const d=st.dev.find(x=>x.id===sel);if(!d)return '';const a=A(d),m=R.S.m[d.id],id=esc(d.id),z=R.e.zo[d.id]||'X',p=R.e.per[d.id];
+ const rem=a.core||a.conn==='zigbee'?'<span class="sm">nie dotyczy</span>':a.cl==='only'?'<span class="sm">zawsze przez chmurę</span>':sel_([['relay','przez chmurę producenta'],['vpn','tylko przez VPN domowy'],['none','wyłączony']],d.remote,`data-f="remote" data-id="${id}" id="f-remote-${id}"`);
+ return `<div class="card"><div class="edh"><h3>${esc(lab(d))}</h3>${zt(z)}</div>
+ <div class="fg"><label>Archetyp${sel_(aOpts(),d.a,`data-f="a" data-id="${id}" id="f-a-${id}"`)}</label><label>Pomieszczenie${sel_(ROOMS,d.room,`data-f="room" data-id="${id}" id="f-room-${id}"`)}</label><label>Dostęp zdalny${rem}</label></div>
+ ${a.loc?`<label class="ck"><input type="checkbox" data-f="local" data-id="${id}" id="f-local-${id}"${d.local?' checked':''}> Sterowanie i podgląd lokalny w LAN</label>`:''}
+ ${a.nas?`<label class="ck"><input type="checkbox" data-f="nas" data-id="${id}" id="f-nas-${id}"${d.nas?' checked':''}> ${a.cap.includes('video')?'Zapis nagrań na NAS':'Odtwarzanie z NAS'}</label>`:''}
+ ${a.core?'<p class="mu sm">Zasób Rdzenia: nie jest oceniany ani przenoszony, to cel ochrony.</p>':`<details${Object.keys(d.ov).length?' open':''}><summary>Stan tego egzemplarza (nadpisania archetypu)</summary><div class="fg">${CR.map(k=>{const c=st.rub.crit[k],v=a.z[k][0];return `<label>${esc(c.lab)}${sel_([['',`jak archetyp: ${c.v[v][1]}`],...Object.entries(c.v).map(([vk,vv])=>[vk,vv[1]+' (sprawdzone)'])],d.ov[k]||'',`data-f="ov:${k}" data-id="${id}" id="f-ov-${k}-${id}"`)}</label>`}).join('')}</div></details>`}
+ <div class="row"><span class="sm">${a.core?'':`Z ${f1(m.Z)} · K ${m.K} · R efekt. ${f1(p.r)}`}</span><span class="btns">${a.core?'':'<button data-act="why">Uzasadnienie</button>'}<button data-act="del">Usuń</button></span></div></div>`}
+function vDemos(){return `<div class="card"><h3>Pokazy kontekstu</h3><p class="mu sm">Każdy pokaz zapisuje stan jako wariant A i zmienia jedną rzecz. „Cofnij” przywraca poprzedni stan.</p>
+ <button class="demo" data-act="demo1"><b>Ta sama kamera, inna konfiguracja</b><span>Kamera w gabinecie: VPN, podgląd lokalny i zapis na NAS</span></button>
+ <button class="demo" data-act="demo2"><b>Jedna sieć IoT zamiast trzech</b><span>Typowy router z siecią gościnną dla wszystkich urządzeń</span></button>
+ <button class="demo" data-act="demo3"><b>Wymiana kamery niani</b><span>Tania kamera chmurowa → kamera z RTSP</span></button></div>`}
+function vPlan(R){const rooms=ROOMS.map(([k,n])=>`<section class="room r-${k}"><h3>${n}</h3><div class="chips">${st.dev.filter(d=>d.room===k).map(d=>chip(R,d)).join('')||'<span class="mu sm">brak urządzeń</span>'}</div></section>`).join('');
+ return `<div class="split"><div><div class="plan">${rooms}</div>
+ <p class="cap">Kolor = przydzielona strefa sieci. Ramka przerywana: urządzenie Zigbee bez adresu IP, dziedziczy strefę huba. Kliknij urządzenie, aby je edytować.</p>
+ <div class="card add"><label>Nowe urządzenie${sel_(aOpts(),'cheap_bulb','id="na"')}</label><label>Pomieszczenie${sel_(ROOMS,'sal','id="nr"')}</label><label>Nazwa<input type="text" id="nn" maxlength="36" placeholder="np. zarowka_balkon"></label><button class="pri" data-act="add">Dodaj</button></div></div>
+ <aside class="side">${vKpi(R)}${vEdit(R)}${vLegend(R)}${vDemos()}</aside></div>`}
+
+function vWyn(R){const K=kpis(R),sens=sensitivity(R),iot=st.dev.filter(d=>!R.S.m[d.id].core).sort((a,b)=>R.e.per[b.id].r-R.e.per[a.id].r);
+ const dl=(a,b,fmt)=>snap?`<em class="dl"> (A: ${fmt(a)}, ${b-a>=0?'+':'−'}${fmt(Math.abs(b-a))})</em>`:'';
+ const mx=Math.max(1,...iot.map(d=>R.fl.per[d.id].r));
+ const fig=iot.map(d=>{const f=R.fl.per[d.id].r,s=R.e.per[d.id].r,z=R.e.zo[d.id]||'X',fp=100*f/mx,sp=100*s/mx;
+  return `<button class="db${sel===d.id?' on':''}" data-act="sel" data-id="${esc(d.id)}"><span class="dn">${esc(lab(d))}</span><span class="trk"><i class="ln z-${z}" style="left:${Math.min(sp,fp)}%;width:${Math.abs(fp-sp)}%"></i><i class="dot fl" style="left:${fp}%"></i><i class="dot z-${z}" style="left:${sp}%"></i></span><span class="dv">${f0(f)} → ${f0(s)}</span></button>`}).join('');
+ const rows=iot.map(d=>{const m=R.S.m[d.id],p=R.e.per[d.id],z=R.e.zo[d.id]||'X',sa=snap&&snap.per[d.id];
+  const dA=snap?`<td class="n">${sa?(sa.z!==z?`${sa.z} → ${z}, `:'')+(p.r-sa.r>=0?'+':'−')+f1(Math.abs(p.r-sa.r)):'nowe'}</td>`:'';
+  return `<tr class="r${sel===d.id?' on':''}" data-act="sel" data-id="${esc(d.id)}"><td>${esc(lab(d))}</td><td>${zt(z)}${m.zb?' <span class="mu sm">hub</span>':''}</td><td class="n">${f1(m.Z)}</td><td class="n">${m.K}</td><td class="n">${f2(m.E)}</td><td class="n">${f1(m.R)}</td><td class="n">${f2(p.I)}</td><td class="n"><b>${f1(p.r)}</b></td><td class="n">${p.f}</td><td>${confL(m.conf)}</td><td class="sm">${m.zb?'jak hub':esc(sens[d.id]||'')}</td>${dA}</tr>`}).join('');
+ return `<h2>Segmentacja obniża ryzyko łączne o ${f0(K.red)}% przy ${K.sf} ${K.sf===1?'wyjątku':'wyjątkach'} przepływów</h2>
+ ${snap?`<p class="mu">Porównanie z wariantem A: ${esc(snap.label)}.</p>`:''}
+ <div class="kpi wide"><div><b>${f1(K.sr)}</b><span>ryzyko łączne po segmentacji${dl(snap&&snap.K.sr,K.sr,f1)}</span></div><div><b>${f1(K.fr)}</b><span>ryzyko w płaskiej sieci${dl(snap&&snap.K.fr,K.fr,f1)}</span></div><div><b>${K.sf}</b><span>wyjątki przepływów${dl(snap&&snap.K.sf,K.sf,x=>String(x))}</span></div><div><b>${f1(K.bs)}</b><span>śr. promień rażenia (płasko ${f1(K.bf)})${dl(snap&&snap.K.bs,K.bs,f1)}</span></div><div><b>${K.cs}</b><span>z drogą do Rdzenia (płasko ${K.cf})${dl(snap&&snap.K.cs,K.cs,x=>String(x))}</span></div></div>
+ <div class="grid2"><div class="card"><h3>Ryzyko efektywne urządzeń: płaska sieć → po segmentacji</h3><div class="key"><span><i style="border:2px solid var(--F)"></i>płaska sieć</span><span><i style="background:var(--S3)"></i>po segmentacji, kolor strefy</span></div><div class="fig">${fig}</div></div><div id="why">${why(R,sens)}</div></div>
+ <h3 style="margin-top:24px">Tabela wygenerowana przez framework</h3>
+ <div class="card sc"><table><thead><tr><th>Urządzenie</th><th>Strefa</th><th class="n">Z</th><th class="n">K</th><th class="n">E</th><th class="n">R</th><th class="n">I</th><th class="n">R efekt.</th><th class="n">Wyjątki</th><th>Pewność</th><th>Wrażliwość ±1</th>${snap?'<th class="n">Δ wzgl. A</th>':''}</tr></thead><tbody>${rows}</tbody></table>
+ <p class="mu sm" style="margin-top:8px">Z – zaufanie (rubryka), K – konsekwencje funkcji, E – ekspozycja z konfiguracji, R = (10−Z)·(0,4+0,06·K), I – wpływ osiągalnych urządzeń, R efekt. = R·E·(1+I). Zasoby Rdzenia nie są oceniane.</p></div>
+ ${vVer(R)}`}
+function why(R,sens){const d=st.dev.find(x=>x.id===sel);
+ if(!d)return `<div class="card mu">Wybierz urządzenie na wykresie lub w tabeli, aby zobaczyć uzasadnienie.</div>`;
+ const a=A(d),m=R.S.m[d.id],id=d.id;
+ if(m.core){const n=st.dev.filter(o=>R.e.per[o.id]&&R.e.per[o.id].core).length;return `<div class="card"><div class="edh"><h3>${esc(lab(d))}</h3>${zt('C')}</div><p>Zasób Rdzenia (${esc(a.n)}). Nie jest oceniany ani przenoszony – to cel, który segmentacja chroni. Drogę do Rdzenia ma teraz ${n} ${pl(n,'urządzenie','urządzenia','urządzeń')} IoT.</p></div>`}
+ const p=R.e.per[id],z=R.e.zo[id]||'X';
+ const crit=CR.map(k=>{const c=st.rub.crit[k],[v,ev]=attr(d,k),pts=ev==='u'?minP(c):c.v[v][0];return `<tr><td>${esc(c.lab)}</td><td>${esc(c.v[v][1])} <span class="ev ev-${ev}">${EVL[ev]}</span></td><td class="n">${f1(pts)}</td><td class="n">${f2(c.w)}</td><td class="mu sm">${esc(c.src)}</td></tr>`}).join('');
+ const Et=m.zb?'urządzenie radiowe Zigbee, zasięg lokalny':a.cl==='only'?'funkcje wymagają chmury producenta':({relay:'dostęp zdalny przez chmurę',vpn:'dostęp zdalny tylko przez VPN',none:'bez dostępu zdalnego'})[d.remote];
+ const fls=R.S.fl[id].map(f=>`<li>${esc(f.lab)} <span class="mu sm">(${esc(f.port)})</span> – ${f.t==='radio'?'radio, poza siecią IP':p.ex.includes(f)?'<span class="ex">wymaga wyjątku</span>':'<span class="ok">dozwolony przez politykę strefy</span>'}</li>`).join('')||'<li class="mu">brak</li>';
+ const mates=st.dev.filter(o=>o!==d&&R.e.zo[o.id]===z&&!R.S.m[o.id].core).map(o=>esc(lab(o)));
+ const via=st.dev.filter(o=>R.e.zo[o.id]===z&&!R.S.m[o.id].core&&R.S.fl[o.id].some(x=>x.t==='nas')).map(o=>esc(lab(o)));
+ const mv=m.zb?R.S.hub:id;
+ const alt=R.S.mov.includes(mv)?R.S.cand[mv].map(zz=>{const ev=evalA(R.S,Object.assign({},R.asg,{[mv]:zz}));return `<tr${zz===R.asg[mv]?' class="on"':''}><td>${zt(zz)}${zz===R.asg[mv]?' <span class="sm">wybrana</span>':''}</td><td class="n">${f1(ev.sr)}</td><td class="n">${ev.sf}</td><td class="n"><b>${f1(ev.J)}</b></td></tr>`}).join(''):'';
+ const gated=AVAIL[st.k].includes('S1')&&R.S.cand[mv]&&!R.S.cand[mv].includes('S1');
+ return `<div class="card"><div class="edh"><h3>Dlaczego: ${esc(lab(d))}</h3>${zt(z)}</div>
+ <p class="mu sm">${esc(a.n)} · ${esc(RN[d.room])} · pewność danych: ${confL(m.conf)}</p>
+ <div class="sc"><table><thead><tr><th>Kryterium (oś Z)</th><th>Stan</th><th class="n">Pkt</th><th class="n">Waga</th><th>Źródło</th></tr></thead><tbody>${crit}</tbody></table></div>
+ <p style="margin-top:10px">Z = <b>${f1(m.Z)}</b> · K = <b>${m.K}</b> (${a.cap.map(c=>CAPL[c]||esc(c)).join(', ')}) · R = (10 − ${f1(m.Z)}) · (0,4 + 0,06 · ${m.K}) = <b>${f1(m.R)}</b></p>
+ <p>E = <b>${f2(m.E)}</b>: ${Et}.<br>I = <b>${f2(p.I)}</b>: osiągalne ${p.n} ${pl(p.n,'urządzenie','urządzenia','urządzeń')}${mates.length?` (${mates.join(', ')})`:''}${p.core?`; droga do NAS w Rdzeniu przez wyjątek: ${via.join(', ')} (+1)`:''}.<br>R efekt. = ${f1(m.R)} · ${f2(m.E)} · (1 + ${f2(p.I)}) = <b>${f1(p.r)}</b></p>
+ <h3>Wymagane przepływy</h3><ul>${fls}</ul>
+ ${alt?`<h3>${m.zb?'Gdyby hub był w strefie…':'Gdyby to urządzenie było w strefie…'}</h3><div class="sc"><table><thead><tr><th>Strefa</th><th class="n">Ryzyko łączne</th><th class="n">Wyjątki</th><th class="n">J = ryzyko + λ·wyjątki</th></tr></thead><tbody>${alt}</tbody></table></div>`:''}
+ <p class="mu sm" style="margin-top:8px">${m.zb?'Strefa dziedziczona po hubie (urządzenie bez adresu IP).':`Wrażliwość: ${esc(sens[id]||'')}.`}${gated?` S1 niedostępna: Z &lt; ${st.rub.gate}.`:''}</p></div>`}
+function vVer(R){
+ if(!vres)return `<div class="card ver"><div><h3>Czy heurystyka znajduje optimum?</h3><p class="mu sm">Strefy przydziela przeszukiwanie lokalne. Pełne przeszukanie sprawdza wszystkie kombinacje stref (do 300 000) i porównuje wynik.</p></div><button class="pri" data-act="verify">Sprawdź pełnym przeszukaniem</button></div>`;
+ const x=vres.x;
+ if(x.skip)return `<div class="card ver"><div><h3>Pełne przeszukanie pominięte</h3><p class="mu sm">${x.N.toLocaleString('pl-PL')} kombinacji to za dużo dla przeglądarki.</p></div></div>`;
+ const gap=vres.h-x.best;
+ return `<div class="card ver"><div><h3>${gap<1e-6?'Heurystyka znalazła optimum':'Heurystyka nie trafiła w optimum'}</h3><p class="sm">Sprawdzono ${x.N.toLocaleString('pl-PL')} kombinacji. Optimum J = ${f1(x.best)}, heurystyka J = ${f1(vres.h)}.${gap>=1e-6?` Różnica ${f1(gap)} (${f1(100*gap/x.best)}%). Inaczej przydzielone: ${vres.diff.map(esc).join(', ')}.`:vres.diff.length?` Ten sam koszt przy innym przydziale: ${vres.diff.map(esc).join(', ')} (remis).`:''}</p></div><button data-act="verify">Sprawdź ponownie</button></div>`}
+
+function exList(R){const out=[];st.dev.forEach(d=>{const p=R.e.per[d.id];if(!p)return;p.ex.forEach(f=>out.push({d,f,z:p.z,dir:f.t==='cli'?`Rdzeń → ${p.z}`:f.t==='nas'?`${p.z} → NAS (Rdzeń)`:`${p.z} → internet`}))});return out}
+function vFlow(R){const zs=AVAIL[st.k],Y='<span class="ok">tak</span>',N='<span class="no">nie</span>',W='<span class="ex">wyjątek</span>';
+ const pol={C:['tak, pełny',Y,'—',Y,`${zs.filter(z=>z!=='S3').join(', ')||'—'}: ${zs.some(z=>z!=='S3')?'tak':''}${zs.includes('S3')?'; S3: wyjątek':''}`],S1:['allowlista',Y,Y,W,N],S2:[W,Y,Y,W,N],S3:['allowlista',Y,W,W,N]};
+ const ex=exList(R);
+ return `<h2>${ex.length} ${pl(ex.length,'wyjątek','wyjątki','wyjątków')} od polityki domyślnej „deny”</h2>
+ <div class="card sc"><h3>Polityka stref</h3><table><thead><tr><th>Strefa</th><th>Internet</th><th>Aktualizacje</th><th>Ruch z Rdzenia</th><th>Ruch do Rdzenia</th><th>Do innych stref IoT</th></tr></thead><tbody>${['C',...zs].map(z=>`<tr><td>${zt(z)}</td>${pol[z].map(c=>`<td>${c==='tak, pełny'||c==='allowlista'?`<span class="ok">${c}</span>`:c}</td>`).join('')}</tr>`).join('')}</tbody></table>
+ <p class="mu sm" style="margin-top:8px">Ruch wewnątrz jednej strefy nie jest filtrowany przez router – dlatego skład strefy wpływa na ryzyko (składnik I). Połączenia są stanowe: odpowiedź na ruch z Rdzenia nie otwiera drogi w drugą stronę.</p></div>
+ <div class="card sc" style="margin-top:16px"><h3>Wyjątki wygenerowane z wymaganych przepływów</h3>${ex.length?`<table><thead><tr><th>Urządzenie</th><th>Przepływ</th><th>Kierunek</th><th>Port</th></tr></thead><tbody>${ex.map(x=>`<tr class="r" data-act="sel" data-id="${esc(x.d.id)}"><td>${esc(lab(x.d))}</td><td>${esc(x.f.lab)}</td><td>${esc(x.dir)}</td><td>${esc(x.f.port)}</td></tr>`).join('')}</tbody></table>`:'<p class="mu">Brak wyjątków: wszystkie wymagane przepływy mieszczą się w polityce stref.</p>'}</div>
+ <h3 style="margin-top:20px">Szkic reguł nftables</h3><p class="mu sm">Wygenerowany z modelu, do przeglądu – nie był testowany na routerze. Adresy w zbiorach trzeba uzupełnić.</p><pre>${esc(nft(R))}</pre>
+ <div class="btns" style="margin-top:8px"><button data-act="copynft">Kopiuj reguły</button></div>`}
+function nft(R){const V={C:10,S1:20,S2:30,S3:40},zs=AVAIL[st.k],v=z=>`"vlan${V[z]}"`,sn=id=>'dev_'+id.replace(/[^\w]/g,'_'),cm=s=>s.replace(/["\\]/g,'');
+ const ex=exList(R),devs=new Set();ex.forEach(x=>devs.add(x.d.id));const nas=R.S.nas;if(nas&&ex.some(x=>x.f.t==='nas'))devs.add(nas);
+ const L=[`# Strefy: ${['C',...zs].map(z=>`${z}=vlan${V[z]}`).join(', ')}`,'table inet dom {','  set cloud_allow { type ipv4_addr; flags interval; }   # chmury producentów','  set update_allow { type ipv4_addr; flags interval; }  # serwery aktualizacji'];
+ devs.forEach(id=>L.push(`  set ${sn(id)} { type ipv4_addr; }`));
+ L.push('  chain forward {','    type filter hook forward priority 0; policy drop;','    ct state established,related accept','    # wyjątki');
+ ex.forEach(x=>{const id=sn(x.d.id),c=`comment "${cm(lab(x.d)+': '+x.f.lab)}"`;
+  if(x.f.t==='cli')L.push(`    iifname ${v('C')} oifname ${v(x.z)} ip daddr @${id} accept ${c}`);
+  else if(x.f.t==='nas')L.push(`    iifname ${v(x.z)} ip saddr @${id} ip daddr @${sn(nas||'nas')} tcp dport 445 accept ${c}`);
+  else L.push(`    iifname ${v(x.z)} oifname "wan" ip saddr @${id} ip daddr @${x.f.t==='upd'?'update_allow':'cloud_allow'} accept ${c}`)});
+ L.push('    # polityka stref');
+ if(zs.includes('S3'))L.push(`    iifname ${v('C')} oifname ${v('S3')} drop`);
+ L.push(`    iifname ${v('C')} accept`);
+ zs.forEach(z=>{if(POL[z].cloud)L.push(`    iifname ${v(z)} oifname "wan" ip daddr @cloud_allow accept`);L.push(`    iifname ${v(z)} oifname "wan" ip daddr @update_allow accept`)});
+ L.push('  }','}','# mDNS między VLAN-ami wymaga reflektora (np. avahi) tylko dla przepływów „casting/wykrywanie”.');
+ return L.join('\n')}
+
+function vArch(){const R=st.rub;
+ const rows=Object.entries(st.arch).map(([k,a])=>{const s=zScore({a:k,ov:{}}),K=Math.max(0,...a.cap.map(c=>+R.cap[c]||0));
+  return `<tr><td style="min-width:13em"><b>${esc(a.n)}</b><div class="mu sm">${a.core?'zasób Rdzenia':a.conn==='zigbee'?'Zigbee, przez hub':a.cl==='only'?'IP, tylko chmura':'IP, chmura opcjonalna'}${a.loc?', tryb lokalny':''}</div><div class="mu sm">${a.cap.map(c=>CAPL[c]||esc(c)).join(', ')} · K ${K}</div></td>${CR.map(c=>{const[v,ev]=a.z[c];return `<td>${sel_(Object.entries(R.crit[c].v).map(([vk,vv])=>[vk,vv[1]]),v,`data-ar="${esc(k)}|${c}|0" id="ar-${esc(k)}-${c}-0" aria-label="${esc(a.n)}: ${esc(R.crit[c].lab)}"`)}${sel_(Object.entries(EVL),ev,`class="evs" data-ar="${esc(k)}|${c}|1" id="ar-${esc(k)}-${c}-1" aria-label="pewność"`)}</td>`}).join('')}<td class="n"><b>${f1(s.Z)}</b><div class="mu sm">${confL(s.conf)}</div></td></tr>`}).join('');
+ return `<h2>Biblioteka archetypów</h2><p class="lead mu">Archetyp opisuje klasę urządzeń, nie konkretny produkt. Każdy atrybut ma źródło pewności: <span class="ev ev-d">deklarowane</span> w dokumentacji producenta, <span class="ev ev-t">sprawdzone</span> własnym pomiarem, <span class="ev">założone</span> na podstawie literatury, <span class="ev ev-u">nieznane</span> – wtedy framework przyjmuje najgorszą wartość. Zmiana tutaj dotyczy wszystkich urządzeń danego archetypu.</p>
+ <div class="card sc archt"><table><thead><tr><th>Archetyp</th>${CR.map(c=>`<th>${esc(R.crit[c].lab)}</th>`).join('')}<th class="n">Z</th></tr></thead><tbody>${rows}</tbody></table></div>`}
+function vRub(){const R=st.rub,ws=CR.reduce((s,k)=>s+R.crit[k].w,0);
+ return `<h2>Rubryka punktowa i model</h2><p class="lead mu">Każde kryterium osi Z ma wagę, skalę 0–10 z kotwicami i źródło. Wagi są normalizowane (suma teraz: ${f2(ws)}). Numery punktów podano według EN 303 645 V2.1.1 – przed użyciem w pracy sprawdźcie je z wersją V3.1.3.</p>
+ <div class="rg">${CR.map(k=>{const c=R.crit[k];return `<div class="card"><h3>${esc(c.lab)}</h3><div class="fg"><label>Waga<input type="number" step="0.05" min="0" max="1" value="${c.w}" data-rw="${k}|w" id="rw-${k}-w"></label><label>Źródło<input type="text" value="${esc(c.src)}" data-rw="${k}|src" id="rw-${k}-src" maxlength="120"></label></div><div class="pv">${Object.entries(c.v).map(([v,[p,l]])=>`<span>${esc(l)}</span><input type="number" min="0" max="10" step="0.5" value="${p}" data-rw="${k}|v|${v}" id="rw-${k}-${v}" aria-label="Punkty: ${esc(l)}">`).join('')}</div></div>`}).join('')}</div>
+ <div class="grid2"><div class="card"><h3>Funkcje urządzenia (oś K, 0–10)</h3><div class="pv capg">${Object.entries(R.cap).map(([c,p])=>`<span>${esc(CAPL[c]||c)}</span><input type="number" min="0" max="10" step="1" value="${p}" data-rw="cap|${esc(c)}" id="rw-cap-${esc(c)}">`).join('')}</div>
+ <div class="row" style="margin-top:12px"><label>Próg Z dla strefy S1<input type="number" min="0" max="10" step="0.5" value="${R.gate}" data-rw="gate" id="rw-gate"></label><button data-act="rubreset">Przywróć domyślną rubrykę</button></div></div>
+ <div class="card model"><h3>Model w skrócie</h3>
+ <p><b>Z</b> = Σ wᵢ·pᵢ / Σ wᵢ; atrybut „nieznany” dostaje minimum skali.</p><p><b>K</b> = maksimum punktów funkcji urządzenia.</p><p><b>R</b> = (10 − Z) · (0,4 + 0,06 · K) – ryzyko wewnętrzne.</p>
+ <p><b>E</b> = 1 (chmura), 0,55 (VPN), 0,35 (bez dostępu zdalnego lub Zigbee).</p><p><b>I</b> = min(3; ΣK osiągalnych / 40 + 1 gdy osiągalny Rdzeń) – zależy od całego systemu.</p>
+ <p><b>R efekt.</b> = R · E · (1 + I); <b>J</b> = Σ R efekt. + λ · liczba wyjątków. Przydział stref minimalizuje J.</p>
+ <p class="mu sm">Współczynniki 0,4; 0,06; 40 i limit 3 to założenia prototypu do skalibrowania i uzasadnienia w dokumentacji.</p></div></div>`}
+function vPrj(){return `<h2>Projekt</h2><div class="grid2"><div class="card"><h3>Eksport i import</h3><p class="mu sm">Projekt zapisuje się w tej przeglądarce. Aby go przenieść lub wkleić do dokumentacji, wygeneruj dane poniżej.</p>
+ <div class="btns"><button data-act="exp">JSON projektu</button><button data-act="md">Raport Markdown</button><button data-act="csv">Tabela CSV</button><button data-act="nfttxt">Reguły nftables</button></div>
+ <textarea id="io" rows="13" spellcheck="false" aria-label="Dane projektu" style="margin:10px 0">${esc(ioText)}</textarea>
+ <div class="btns"><button data-act="copy">Kopiuj</button><button data-act="imp">Wczytaj JSON z pola</button><label class="file">Plik .json<input type="file" id="fin" accept=".json,application/json"></label></div></div>
+ <div class="card"><h3>Ograniczenia prototypu</h3><ul>
+ <li>Wartości archetypów są hipotezami o klasach urządzeń; większość ma pewność „założone”.</li>
+ <li>Osiągalność jest pesymistyczna: każde urządzenie w tej samej strefie uznaje się za osiągalne. Model nie liczy łańcuchów exploitów, eksfiltracji danych ani ataków radiowych na Zigbee.</li>
+ <li>Wyjątek do NAS daje zasięg tylko do NAS, bez dalszej propagacji w Rdzeniu.</li>
+ <li>Strefy przydziela przeszukiwanie lokalne; optymalność można sprawdzić pełnym przeszukaniem w zakładce Wyniki.</li>
+ <li>Polityka zapory jest szkicem; numery punktów normy wymagają weryfikacji z wersją V3.1.3.</li></ul>
+ <button data-act="reset" id="resetb">${resetArm?'Kliknij ponownie, aby potwierdzić':'Przywróć dom przykładowy'}</button></div></div>`}
+
+function sortedIot(R){return st.dev.filter(d=>!R.S.m[d.id].core).sort((a,b)=>R.e.per[b.id].r-R.e.per[a.id].r)}
+function md(R){const K=kpis(R),c=s=>String(s).replace(/\|/g,'/');
+ const rows=sortedIot(R).map(d=>{const m=R.S.m[d.id],p=R.e.per[d.id];return `| ${c(lab(d))} | ${RN[d.room]} | ${c(A(d).n)} | ${f1(m.Z)} | ${m.K} | ${f2(m.E)} | ${f1(m.R)} | ${f2(p.I)} | ${f1(p.r)} | ${R.e.zo[d.id]}${m.zb?' (hub)':''} | ${confL(m.conf)} |`});
+ const ex=exList(R).map(x=>`- ${c(lab(x.d))}: ${c(x.f.lab)} (${x.dir}, ${x.f.port})`);
+ return [`# Segmentacja domu IoT – raport`,'',`Parametry: λ = ${f1(st.lam)}, sieci IoT na routerze: ${st.k}, próg Z dla S1: ${st.rub.gate}.`,'','## Wynik','',
+ `- Ryzyko łączne: płaska sieć ${f1(K.fr)}, po segmentacji ${f1(K.sr)} (−${f0(K.red)}%).`,`- Wyjątki przepływów: ${K.sf}.`,`- Średni promień rażenia: ${f1(K.bf)} → ${f1(K.bs)} urządzeń.`,`- Urządzenia IoT z drogą do Rdzenia: ${K.cf} → ${K.cs}.`,'','## Urządzenia','',
+ '| Urządzenie | Pomieszczenie | Archetyp | Z | K | E | R | I | R efekt. | Strefa | Pewność |','|---|---|---|---:|---:|---:|---:|---:|---:|---|---|',...rows,'','## Strefy','',
+ ...['C',...AVAIL[st.k]].map(z=>`- **${ZN[z]}**: ${st.dev.filter(d=>R.e.zo[d.id]===z).map(lab).join(', ')||'pusta'}`),'','## Wyjątki przepływów','',...(ex.length?ex:['Brak.']),'','## Założenia','','Wartości archetypów są hipotezami; wzory, wagi i źródła opisuje rubryka projektu.'].join('\n')}
+function csv(R){const q=s=>/[;"\n]/.test(s)?`"${String(s).replace(/"/g,'""')}"`:s;
+ return ['urzadzenie;pomieszczenie;archetyp;Z;K;E;R;I;R_efekt;strefa;wyjatki;pewnosc',...sortedIot(R).map(d=>{const m=R.S.m[d.id],p=R.e.per[d.id];return [lab(d),RN[d.room],A(d).n,f1(m.Z),m.K,f2(m.E),f1(m.R),f2(p.I),f1(p.r),R.e.zo[d.id],p.f,confL(m.conf)].map(q).join(';')})].join('\n')}
+
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},3200)}
+function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Skopiowano do schowka.')).catch(()=>toast('Nie udało się skopiować – zaznacz tekst i skopiuj ręcznie.'))}
+function setIO(t){ioText=t;const el=$('#io');if(el)el.value=t}
+function render(){const R=solve(),fid=document.activeElement&&document.activeElement.id;
+ $('#tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
+ $('#lv').textContent=f1(st.lam);$('#lam').value=st.lam;$('#kz').value=String(st.k);$('#undob').disabled=!hist.length;$('#clrb').hidden=!snap;
+ $('#m').innerHTML=({plan:vPlan,wyn:vWyn,flow:vFlow,arch:vArch,rub:vRub,prj:vPrj})[tab](R);
+ if(fid&&fid!=='lam'){const el=document.getElementById(fid);if(el&&el.focus)el.focus({preventScroll:true})}}
+function upd(){vres=null;resetArm=false;save();render()}
+function demo(a){
+ if(a==='demo1'){const d=st.dev.find(x=>x.a==='local_cam');if(!d)return toast('Brak urządzenia z archetypem „Kamera z RTSP/ONVIF”.');
+  push();Object.assign(d,{remote:'relay',local:false,nas:false});snap=mkSnap('kamera w gabinecie przez chmurę, bez NAS');Object.assign(d,{remote:'vpn',local:true,nas:true});sel=d.id}
+ else if(a==='demo2'){push();if(st.k===1)st.k=3;snap=mkSnap(`${st.k} sieci IoT na routerze`);st.k=1}
+ else {const d=st.dev.find(x=>x.a==='cheap_cam'&&x.room==='dzi')||st.dev.find(x=>x.a==='cheap_cam');if(!d)return toast('Brak taniej kamery chmurowej w projekcie.');
+  push();snap=mkSnap('tania kamera chmurowa w pokoju dziecka');d.a='local_cam';d.ov={};sel=d.id}
+ tab='wyn';upd();window.scrollTo({top:0,behavior:'smooth'})}
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+ if(a!=='reset')resetArm=false;
+ if(a==='tab'){tab=t.dataset.t;return render()}
+ if(a==='sel'){sel=t.dataset.id;render();if(tab==='wyn'&&t.tagName==='TR'){const w=$('#why');if(w)w.scrollIntoView({block:'nearest',behavior:'smooth'})}return}
+ if(a==='why'){tab='wyn';return render()}
+ if(a==='del'){push();st.dev=st.dev.filter(d=>d.id!==sel);sel=null;return upd()}
+ if(a==='add'){const ak=$('#na').value,room=$('#nr').value;if(!st.arch[ak])return;const base=($('#nn').value.trim()||ak).replace(/[^\w-]/g,'_').slice(0,36)||ak;let id=base,i=2;while(st.dev.some(d=>d.id===id))id=base+'_'+i++;
+  push();st.dev.push({id,a:ak,room,remote:'relay',local:false,nas:false,ov:{}});sel=id;return upd()}
+ if(a==='snap'){snap=mkSnap('stan zapisany ręcznie');toast('Zapisano wariant A. Zmień coś i porównaj w zakładce Wyniki.');return render()}
+ if(a==='clr'){snap=null;return render()}
+ if(a==='undo'){if(hist.length){st=JSON.parse(hist.pop());if(sel&&!st.dev.some(d=>d.id===sel))sel=null;upd()}return}
+ if(a.startsWith('demo'))return demo(a);
+ if(a==='verify'){t.disabled=true;t.textContent='Liczę…';setTimeout(()=>{const R=solve(),x=exhaustive();vres={x,h:R.e.J,diff:x.ba?R.S.mov.filter(id=>x.ba[id]!==R.asg[id]).map(id=>lab({id})):[]};render()},30);return}
+ if(a==='exp')return setIO(JSON.stringify(st,null,1));
+ if(a==='md')return setIO(md(solve()));
+ if(a==='csv')return setIO(csv(solve()));
+ if(a==='nfttxt')return setIO(nft(solve()));
+ if(a==='copy')return copy(($('#io')||{}).value||'');
+ if(a==='copynft')return copy(nft(solve()));
+ if(a==='imp')return imp(($('#io')||{}).value||'');
+ if(a==='rubreset'){push();st.rub=clone(RUB0);return upd()}
+ if(a==='reset'){if(!resetArm){resetArm=true;return render()}push();st=fresh();sel='kamera_wejscie';snap=null;tab='plan';return upd()}
+});
+function imp(txt){let o;try{o=JSON.parse(txt)}catch(_){return toast('To nie jest poprawny JSON.')}const v=valid(o);if(!v)return toast('JSON nie wygląda na projekt (brak listy „dev”).');
+ push();st=v;sel=null;snap=null;upd();toast(`Wczytano ${v.dev.length} ${pl(v.dev.length,'urządzenie','urządzenia','urządzeń')}.`)}
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='fin'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{setIO(String(r.result));imp(String(r.result))};r.readAsText(t.files[0]);return}
+ if(t.id==='kz'){push();st.k=+t.value;return upd()}
+ if(t.dataset.f){const d=st.dev.find(x=>x.id===t.dataset.id);if(!d)return;const f=t.dataset.f;push();
+  if(f.startsWith('ov:')){const k=f.slice(3);if(t.value)d.ov[k]=t.value;else delete d.ov[k]}
+  else if(t.type==='checkbox')d[f]=t.checked;else d[f]=t.value;
+  if(f==='a'){d.ov={};const a=A(d);if(!a.loc)d.local=false;if(!a.nas)d.nas=false;if(a.cl==='hyb'&&!['relay','vpn','none'].includes(d.remote))d.remote='relay'}
+  return upd()}
+ if(t.dataset.ar){const[ak,k,i]=t.dataset.ar.split('|');if(!st.arch[ak])return;push();st.arch[ak].z[k][+i]=t.value;return upd()}
+ if(t.dataset.rw){const p=t.dataset.rw.split('|');push();
+  if(p[0]==='gate')st.rub.gate=clampN(t.value,0,10,6);
+  else if(p[0]==='cap')st.rub.cap[p[1]]=clampN(t.value,0,10,0);
+  else{const c=st.rub.crit[p[0]];if(p[1]==='w')c.w=clampN(t.value,0,1,0);else if(p[1]==='src')c.src=t.value.slice(0,120);else c.v[p[2]][0]=clampN(t.value,0,10,0)}
+  return upd()}});
+document.addEventListener('input',e=>{if(e.target.id==='io')ioText=e.target.value;
+ if(e.target.id==='lam'){st.lam=clampN(e.target.value,0,3,1);vres=null;save();$('#lv').textContent=f1(st.lam);if(tab==='plan'||tab==='wyn'||tab==='flow')render()}});
+document.getElementById('lam').addEventListener('pointerdown',()=>push(),{passive:true});
+
+st=load();if(!st.dev.some(d=>d.id===sel))sel=st.dev[0]?st.dev[0].id:null;
+render();
+}
+</script>

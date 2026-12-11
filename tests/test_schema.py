@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+import pytest
+import yaml
+
+from engine import SchemaError, load_rubric, load_scenario
+from engine.schema import ASSUMPTION, DATA_DIR, Provenance, build_scenario
+
+from .conftest import SCENARIOS
+from .helpers import ARCHETYPES, RUBRIC, ROOMS, scenario
+
+
+def _write_rubric(tmp_path, mutate):
+    raw = yaml.safe_load((DATA_DIR / "rubric.yaml").read_text(encoding="utf-8"))
+    mutate(raw)
+    path = tmp_path / "rubric.yaml"
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
+    return path
+
+
+def test_dom7_loads(dom7):
+    assert len(dom7.devices) == 20
+    assert len(dom7.rooms) == 7
+    assert dom7.settings.lam == 1.0 and dom7.settings.iot_networks == 3
+    assert dom7.available_zones == ("S1", "S2", "S3")
+
+
+def test_every_rubric_value_has_source():
+    rub = load_rubric()
+    assert rub.warnings == ()
+    for c in rub.criteria.values():
+        assert c.source and c.weight.source
+        assert all(lv.source for lv in c.levels.values())
+    assert all(cap.source for cap in rub.capabilities.values())
+
+
+def test_criteria_sources_marked_for_verification():
+    # Numery punktów EN 303 645 pochodzą z V2.1.1 – muszą mieć adnotację o weryfikacji z V3.1.3.
+    for c in load_rubric().criteria.values():
+        assert "V3.1.3" in c.source and "TODO" in c.source
+
+
+def test_missing_source_marked_as_assumption(tmp_path):
+    def drop(raw):
+        del raw["criteria"]["cred"]["weight"]["source"]
+        del raw["capabilities"]["video"]["source"]
+
+    rub = load_rubric(_write_rubric(tmp_path, drop))
+    assert rub.criteria["cred"].weight.source == ASSUMPTION
+    assert rub.criteria["cred"].weight.is_assumption
+    assert rub.capabilities["video"].source == ASSUMPTION
+    assert any("cred.weight" in w and ASSUMPTION in w for w in rub.warnings)
+    assert any("video" in w for w in rub.warnings)
+
+
+def test_invalid_rubric_reports_all_errors(tmp_path):
+    def broken(raw):
+        raw["criteria"]["cred"]["scale"]["unique"]["points"] = 12
+        raw["model"]["options"]["bogus"] = True
+
+    with pytest.raises(SchemaError) as exc:
+        load_rubric(_write_rubric(tmp_path, broken))
+    assert len(exc.value.errors) == 2
+
+
+def test_provenance_mapping():
+    a = ARCHETYPES["cheap_cam"]
+    assert a.attributes["enc"].provenance is Provenance.UNKNOWN
+    assert a.attributes["cred"].provenance is Provenance.ASSUMED
+    assert Provenance.TESTED.is_known and Provenance.DECLARED.is_known
+    assert not Provenance.ASSUMED.is_known
+
+
+def test_unknown_capability_is_error(tmp_path):
+    # P3: prototyp przyjmował K = 0 dla nieznanej funkcji.
+    raw = yaml.safe_load((DATA_DIR / "archetypes.yaml").read_text(encoding="utf-8"))
+    raw["archetypes"]["cheap_bulb"]["capabilities"] = ["light", "laser"]
+    path = tmp_path / "archetypes.yaml"
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
+    from engine.schema import load_archetypes
+
+    with pytest.raises(SchemaError, match="laser"):
+        load_archetypes(path, RUBRIC)
+
+
+def test_ip_device_without_cloud_mode_is_error(tmp_path):
+    raw = yaml.safe_load((DATA_DIR / "archetypes.yaml").read_text(encoding="utf-8"))
+    del raw["archetypes"]["tv"]["cloud"]
+    path = tmp_path / "archetypes.yaml"
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
+    from engine.schema import load_archetypes
+
+    with pytest.raises(SchemaError, match="cloud"):
+        load_archetypes(path, RUBRIC)
+
+
+@pytest.mark.parametrize(
+    "device, fragment",
+    [
+        ({"id": "x", "archetype": "nope", "room": "sal"}, "nieznany archetyp"),
+        ({"id": "x", "archetype": "tv", "room": "strych"}, "nieznane pomieszczenie"),
+        ({"id": "x", "archetype": "lock", "room": "sal", "remote": "lte"}, "remote"),
+        ({"id": "x", "archetype": "tv", "room": "sal", "local": True}, "trybu lokalnego"),
+        ({"id": "x", "archetype": "lock", "room": "sal", "nas": True}, "NAS"),
+        ({"id": "x", "archetype": "tv", "room": "sal", "overrides": {"upd": "magic"}}, "spoza skali"),
+    ],
+)
+def test_invalid_device(device, fragment):
+    with pytest.raises(SchemaError, match=fragment):
+        scenario([device])
+
+
+def test_duplicate_id_is_error():
+    with pytest.raises(SchemaError, match="powtórzone"):
+        scenario([{"id": "a", "archetype": "tv", "room": "sal"}, {"id": "a", "archetype": "tv", "room": "sal"}])
+
+
+def test_zigbee_without_hub_warns():
+    scn = scenario([{"id": "lampa", "archetype": "zb_bulb", "room": "sal"}])
+    assert any("bez huba" in w for w in scn.warnings)
+
+
+def test_variant_extends_base():
+    scn = load_scenario(SCENARIOS / "dom7_kamera_vpn.yaml")
+    cam = scn.device("kamera_gabinet")
+    assert (cam.remote, cam.local, cam.nas) == ("vpn", True, True)
+    assert len(scn.devices) == 20
+
+    nanny = load_scenario(SCENARIOS / "dom7_niania_rtsp.yaml").device("niania")
+    assert nanny.archetype == "local_cam" and nanny.overrides == {}
+
+    assert load_scenario(SCENARIOS / "dom7_jedna_siec.yaml").settings.iot_networks == 1
+
+
+def test_variant_with_missing_device_is_error(tmp_path):
+    (tmp_path / "base.yaml").write_text((SCENARIOS / "dom7.yaml").read_text(encoding="utf-8").replace(
+        "../data/", str(DATA_DIR).replace("\\", "/") + "/"), encoding="utf-8")
+    (tmp_path / "v.yaml").write_text("extends: base.yaml\nmodify_devices:\n  brak: {remote: vpn}\n", encoding="utf-8")
+    with pytest.raises(SchemaError, match="brak"):
+        load_scenario(tmp_path / "v.yaml")
+
+
+def test_with_settings_validates(dom7):
+    assert dom7.with_settings(iot_networks=2).available_zones == ("S1", "S3")
+    with pytest.raises(SchemaError):
+        dom7.with_settings(iot_networks=5)
+    with pytest.raises(SchemaError):
+        dom7.with_settings(lam=-1)
+
+
+def test_build_scenario_from_dict():
+    raw = {"rooms": ROOMS, "devices": [{"id": "t", "archetype": "tv", "room": "sal", "overrides": {"upd": "auto"}}]}
+    scn = build_scenario(raw, RUBRIC, ARCHETYPES)
+    assert scn.device("t").overrides == {"upd": "auto"}

@@ -1,0 +1,187 @@
+# Biblioteka archetypów urządzeń. Archetyp opisuje klasę urządzeń, nie konkretny produkt ani markę.
+#
+# Pola:
+#   name            – nazwa archetypu
+#   connectivity    – wifi | eth | zigbee (Zigbee: bez adresu IP, dziedziczy strefę huba)
+#   cloud           – only (funkcje wymagają chmury producenta) | hybrid (chmura opcjonalna);
+#                     wymagane dla urządzeń IP spoza Rdzenia
+#   capabilities    – funkcje urządzenia (klucze z data/rubric.yaml → capabilities); K = maksimum punktów
+#   core            – zasób Rdzenia (cel ochrony, nie jest oceniany ani przenoszony)
+#   hub             – bramka Zigbee
+#   local_control   – możliwy tryb sterowania/podglądu lokalnego w LAN
+#   nas_capable     – może zapisywać/odtwarzać z NAS
+#   core_client     – wymaga ruchu inicjowanego z Rdzenia (casting, wykrywanie mDNS)
+#   core_client_label – opis tego przepływu
+#   attributes      – po jednym na kryterium osi Z: value (klucz skali) + provenance:
+#                     declared (dokumentacja producenta) | tested (własny pomiar) |
+#                     assumed (literatura, hipoteza) | unknown (silnik przyjmuje najgorszą wartość skali)
+#
+# Wartości przeniesione z prototypu. Większość ma proweniencję „assumed” – to hipotezy o klasach
+# urządzeń, które trzeba uzasadnić (TODO: dopisać `note` ze źródłem dla każdej wartości declared).
+
+archetypes:
+  cheap_cam:
+    name: Tania kamera Wi‑Fi, tylko chmura
+    connectivity: wifi
+    cloud: only
+    capabilities: [video, mic]
+    attributes:
+      cred: {value: universal, provenance: assumed}
+      upd: {value: none, provenance: assumed}
+      vuln: {value: absent, provenance: assumed}
+      enc: {value: partial, provenance: unknown}
+      surf: {value: many, provenance: assumed}
+      res: {value: none, provenance: assumed}
+
+  local_cam:
+    name: Kamera z RTSP/ONVIF
+    connectivity: wifi
+    cloud: hybrid
+    capabilities: [video, mic]
+    local_control: true
+    nas_capable: true
+    attributes:
+      cred: {value: forced, provenance: declared}
+      upd: {value: auto, provenance: declared}
+      vuln: {value: published, provenance: declared}
+      enc: {value: tls, provenance: declared}
+      surf: {value: some, provenance: assumed}
+      res: {value: full, provenance: declared}
+
+  cheap_bulb:
+    name: Tania żarówka Wi‑Fi
+    connectivity: wifi
+    cloud: only
+    capabilities: [light]
+    attributes:
+      cred: {value: unique, provenance: assumed}
+      upd: {value: none, provenance: assumed}
+      vuln: {value: absent, provenance: assumed}
+      enc: {value: partial, provenance: assumed}
+      surf: {value: some, provenance: assumed}
+      res: {value: none, provenance: assumed}
+
+  zb_bulb:
+    name: Żarówka Zigbee
+    connectivity: zigbee
+    capabilities: [light]
+    attributes:
+      cred: {value: unique, provenance: declared}
+      upd: {value: manual, provenance: assumed}
+      vuln: {value: partial, provenance: assumed}
+      enc: {value: tls, provenance: declared}
+      surf: {value: min, provenance: declared}
+      res: {value: full, provenance: declared}
+
+  sensor:
+    name: Czujnik Zigbee (ruch, drzwi)
+    connectivity: zigbee
+    capabilities: [presence]
+    attributes:
+      cred: {value: unique, provenance: declared}
+      upd: {value: manual, provenance: assumed}
+      vuln: {value: partial, provenance: assumed}
+      enc: {value: tls, provenance: declared}
+      surf: {value: min, provenance: declared}
+      res: {value: full, provenance: declared}
+
+  hub:
+    name: Hub Zigbee
+    connectivity: eth
+    cloud: hybrid
+    capabilities: [hub]
+    hub: true
+    local_control: true
+    core_client: true
+    core_client_label: aplikacja lokalna i wykrywanie (mDNS)
+    attributes:
+      cred: {value: forced, provenance: declared}
+      upd: {value: auto, provenance: declared}
+      vuln: {value: published, provenance: declared}
+      enc: {value: tls, provenance: declared}
+      surf: {value: some, provenance: assumed}
+      res: {value: partial, provenance: declared}
+
+  lock:
+    name: Zamek drzwi Wi‑Fi
+    connectivity: wifi
+    cloud: hybrid
+    capabilities: [lock]
+    local_control: true
+    attributes:
+      cred: {value: forced, provenance: declared}
+      upd: {value: auto, provenance: declared}
+      vuln: {value: published, provenance: declared}
+      enc: {value: tls, provenance: declared}
+      surf: {value: min, provenance: assumed}
+      res: {value: partial, provenance: declared}
+
+  speaker:
+    name: Głośnik z asystentem
+    connectivity: wifi
+    cloud: only
+    capabilities: [mic]
+    core_client: true
+    core_client_label: casting i wykrywanie (mDNS)
+    attributes:
+      cred: {value: forced, provenance: declared}
+      upd: {value: auto, provenance: declared}
+      vuln: {value: published, provenance: declared}
+      enc: {value: tls, provenance: declared}
+      surf: {value: some, provenance: assumed}
+      res: {value: none, provenance: declared}
+
+  tv:
+    name: Smart TV
+    connectivity: wifi
+    cloud: only
+    capabilities: [media, mic]
+    nas_capable: true
+    core_client: true
+    core_client_label: casting z telefonu (mDNS)
+    attributes:
+      cred: {value: unique, provenance: assumed}
+      upd: {value: manual, provenance: assumed}
+      vuln: {value: partial, provenance: assumed}
+      enc: {value: tls, provenance: assumed}
+      surf: {value: many, provenance: assumed}
+      res: {value: partial, provenance: assumed}
+
+  appliance:
+    name: Pralka Wi‑Fi
+    connectivity: wifi
+    cloud: only
+    capabilities: [appliance]
+    attributes:
+      cred: {value: unique, provenance: assumed}
+      upd: {value: manual, provenance: assumed}
+      vuln: {value: partial, provenance: assumed}
+      enc: {value: partial, provenance: assumed}
+      surf: {value: some, provenance: assumed}
+      res: {value: full, provenance: assumed}
+
+  nas:
+    name: NAS domowy
+    connectivity: eth
+    core: true
+    capabilities: [data]
+    attributes:
+      cred: {value: forced, provenance: declared}
+      upd: {value: auto, provenance: declared}
+      vuln: {value: published, provenance: declared}
+      enc: {value: tls, provenance: declared}
+      surf: {value: some, provenance: declared}
+      res: {value: full, provenance: declared}
+
+  pc:
+    name: Komputer lub telefon
+    connectivity: wifi
+    core: true
+    capabilities: [client]
+    attributes:
+      cred: {value: forced, provenance: declared}
+      upd: {value: auto, provenance: declared}
+      vuln: {value: published, provenance: declared}
+      enc: {value: tls, provenance: declared}
+      surf: {value: some, provenance: declared}
+      res: {value: full, provenance: declared}
