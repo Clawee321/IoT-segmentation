@@ -38,16 +38,19 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
   Dosłowne „wyższe Z nie pogarsza strefy” NIE zachodzi (§9.4); zachodzi: bardziej zaufane urządzenie nie jest silniej izolowane.
 - Etap 3 (API): FastAPI w `app/` – cienka warstwa nad silnikiem (bez logiki modelu), opis w `docs/api.md`.
   `app/service.py` nie zależy od FastAPI; testy `tests/test_api.py` porównują odpowiedzi API z wynikiem silnika.
-- Etap 4 (frontend): pliki statyczne `app/static/` (HTML + CSS + czysty JS, bez budowania i CDN) pod `/ui/`, opis `docs/frontend.md`.
-  Frontend NIE liczy modelu – edytuje scenariusz i wyświetla odpowiedzi API; kontrakt pól pilnuje `tests/test_frontend.py`
-  (zmiana struktury odpowiedzi API → aktualizacja `app.js` i tego testu). Strefy w kolorach kategorialnych, nie jako ranking.
+- Etap 4 (frontend): React 19 + TypeScript + Vite + Tailwind 4, źródła w `frontend/`, build do `app/static/` (w repozytorium,
+  serwowany pod `/ui/`), opis `docs/frontend.md`. Nie odwzorowuje prototypu. Frontend NIE liczy modelu – edytuje scenariusz
+  i wyświetla odpowiedzi API. Kontrakt: `frontend/src/api/types.ts` (pola wymagane ↔ odpowiedzi API) i wywołania tylko
+  w `frontend/src/api/client.ts` – pilnuje `tests/test_frontend.py` (zmiana struktury odpowiedzi API → aktualizacja `types.ts`,
+  widoków i próbek w teście). Po zmianie źródeł: `npm run build` i zatwierdzić `app/static/`. Strefy w kolorach kategorialnych, nie jako ranking.
 
 ## Struktura repozytorium (docelowa)
 - `engine/` – czysty silnik bez UI (schemat, punktacja, graf, solver, przepływy, eksporty, eksperymenty)
 - `data/rubric.yaml`, `data/archetypes.yaml` – wiedza frameworku (dane, nie kod)
 - `scenarios/` – konfiguracje domów (dom7.yaml + warianty; mieszkanie, dom_wifi, dom_monitoring, duzy_dom – `docs/model.md` §10)
 - `tests/` – testy jednostkowe i scenariuszowe
-- `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`, warstwa usług `service.py`) i frontend `app/static/`
+- `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`, warstwa usług `service.py`) i zbudowany frontend `app/static/`
+- `frontend/` – źródła interfejsu (React + TypeScript + Vite); `node_modules/` poza repozytorium
 - `docs/` – dokumentacja projektu
 - `prototype/` – prototyp referencyjny (nie rozwijać, tylko porównywać wyniki)
 
@@ -58,6 +61,7 @@ Stos: Python ≥ 3.11, PyYAML, pytest; API: FastAPI + uvicorn (dodatek `[api]`, 
 - Analiza: `.venv\Scripts\python.exe -m engine scenarios/dom7.yaml [--format md|csv|json|nft] [--lam 1] [--networks 3] [--verify] [--sensitivity] [--prototype-compat] [-o plik]`
 - Wrażliwość na współczynniki: `... -m engine scenarios/dom7.yaml --sweep PARAM [--values 0.02:0.12:0.01]` | `--sweep all` | `--sweep a,b` | `--sweep list` (formaty md|csv|json)
 - API + frontend: `.venv\Scripts\python.exe -m app [--port 8000] [--reload]` → http://127.0.0.1:8000/ (GUI), /docs (OpenAPI)
+- Frontend (Node ≥ 20, w `frontend/`): `npm install`, `npm run dev` (http://127.0.0.1:5173/ui/, wymaga działającego `python -m app`), `npm run build` (typy + build do `app/static/`), `npm test` (vitest)
 - Regeneracja wyników referencyjnych prototypu (wymaga Node): `node tools/extract_prototype_reference.mjs`
 
 ## Konwencje

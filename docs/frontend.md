@@ -1,59 +1,100 @@
-# Frontend (etap 4)
+# Frontend (etap 4, wersja React)
 
-Interfejs w przeglądarce nad API (`docs/api.md`). Pliki statyczne w `app/static/` (`index.html`, `style.css`, `app.js`)
-bez kroku budowania i bez zależności zewnętrznych (brak CDN, fontów sieciowych, Node). Serwuje je ten sam serwer co API.
+Interfejs w przeglądarce nad API (`docs/api.md`): **React 19 + TypeScript + Vite + Tailwind CSS 4**, ikony `lucide-react`.
+Źródła w `frontend/`, zbudowany interfejs w `app/static/` (serwuje go ten sam serwer co API, pod `/ui/`).
+Zbudowane pliki są w repozytorium, więc do samego uruchomienia Node nie jest potrzebny:
 
 ```
 .venv\Scripts\python.exe -m app            →  http://127.0.0.1:8000/  (przekierowanie na /ui/)
 ```
+
+Wcześniejszy interfejs (czysty JS w jednym pliku, układ wzorowany na prototypie) został zastąpiony – nowy ma inny podział
+na strony i nie odwzorowuje prototypu. Prototyp (`prototype/`) zostaje tylko jako punkt odniesienia dla wyników silnika.
+
+## Praca nad frontendem (wymaga Node ≥ 20)
+
+```
+cd frontend
+npm install                 # zależności (node_modules/ – poza repozytorium)
+npm run dev                 # http://127.0.0.1:5173/ui/ – przeładowanie na żywo; /api przekazywane do python -m app (port 8000)
+npm run build               # sprawdzenie typów (tsc) + budowa do app/static/ (czyści katalog)
+npm test                    # testy jednostkowe funkcji pomocniczych (vitest)
+```
+
+Po zmianie źródeł trzeba uruchomić `npm run build` i zatwierdzić zmienione pliki `app/static/` razem ze źródłami.
 
 ## Zasada: frontend bez logiki modelu
 
 Przeglądarka przechowuje i edytuje tylko **konfigurację domu** – scenariusz w formacie pliku YAML
 (`name`, `settings`, `rooms`, `devices`), pobrany z `GET /api/scenarios/{id}`. Po każdej zmianie wysyła go w całości do
 `POST /api/analyze` (`explain: true`) i wyświetla odpowiedź. Każda liczba, strefa, przepływ, wyjątek i uzasadnienie
-pochodzi z silnika; `app.js` nie zawiera wzorów ani współczynników (wzory na ekranie są składane z wartości
-`GET /api/rubric`). Inaczej niż prototyp (`prototype/`), który liczył model w JavaScripcie.
+pochodzi z silnika; frontend nie zawiera wzorów ani współczynników (opisy wzorów są składane z wartości `GET /api/rubric`).
 
 Dlatego zmiana modelu (wzorów, wag, rubryki) nie wymaga zmian we frontendzie. Zmiana **struktury odpowiedzi API**
-wymaga – pilnuje tego `tests/test_frontend.py` (lista pól odczytywanych przez frontend, ścieżki `/api/...` użyte w `app.js`,
-przejście „definicja scenariusza → edycja → analiza” bez zmiany wyniku).
+wymaga – pilnuje tego `tests/test_frontend.py`:
 
-## Widoki
+- `frontend/src/api/types.ts` to kontrakt: każde pole wymagane (bez `?`) każdego interfejsu musi występować
+  w prawdziwej odpowiedzi API, a każdy interfejs musi być sprawdzony w teście (nowy interfejs → nowa próbka w teście);
+- wszystkie wywołania API są w `frontend/src/api/client.ts`, a każda użyta ścieżka `/api/...` musi istnieć w API;
+- wartości wyliczeniowe (statusy przepływów, proweniencja, dostęp zdalny) w `types.ts` muszą pokrywać wartości z API;
+- zbudowany `index.html` odwołuje się do istniejących plików `/ui/assets/` i nie ładuje niczego z sieci (CDN).
 
-| Zakładka | Zawartość | API |
+## Struktura źródeł
+
+| Plik | Rola |
+|---|---|
+| `src/api/types.ts`, `src/api/client.ts` | typy odpowiedzi (kontrakt) i jedyne miejsce wywołań API |
+| `src/state/store.ts` | stan: konfiguracja, historia „Cofnij” (50 kroków), wariant A, wynik analizy (żądanie z opóźnieniem 200 ms, przerywane przy kolejnej zmianie), eksperymenty, `localStorage` |
+| `src/state/route.ts` | adres widoku w `#` (bez serwera routingu) |
+| `src/components/` | komponenty bazowe (`ui.tsx`), pojęcia frameworku – strefa, proweniencja, polityka (`domain.tsx`), wykresy (`charts.tsx`) |
+| `src/views/` | strony i panel urządzenia |
+| `src/lib/` | formatowanie liczb po polsku, parser wartości przemiatania (+ testy vitest) |
+
+## Strony
+
+| Strona | Zawartość | API |
 |---|---|---|
-| Plan domu | pomieszczenia z urządzeniami w kolorach stref; edytor urządzenia (archetyp, pomieszczenie, dostęp zdalny, sterowanie lokalne, NAS, nadpisania stanu egzemplarza = proweniencja `tested`); dodawanie/usuwanie urządzeń i pomieszczeń; KPI; legenda stref z polityką ruchu; ostrzeżenia silnika | `/api/analyze` |
-| Wyniki | KPI z różnicą względem wariantu A; wykres R efekt. płaska sieć → po segmentacji; tabela Z, K, E, R, I, R efekt.; uzasadnienie wybranego urządzenia (kryteria z proweniencją i źródłami, E, I, drogi do Rdzenia, przepływy, alternatywne strefy, blokada S1); weryfikacja pełnym przeszukaniem i wrażliwość ±1 na żądanie | `/api/analyze` (`verify`, `sensitivity`) |
-| Przepływy i reguły | wyjątki przepływów; przepływy według stref ze statusem; polityka stref ze źródłem; eksport raportu (md), tabeli (csv), wyniku (json) i szkicu nftables | `/api/analyze?format=…` |
-| Wrażliwość | przemiatanie jednego parametru (wykres J, przedział stabilny, progi zmiany przydziału, tabela punktów); podsumowanie wszystkich parametrów | `/api/parameters`, `/api/sweep`, `/api/sweep/summary` |
-| Rubryka | kryteria osi Z z poziomami, punktami i źródłami; punkty K; współczynniki modelu; opcje silnika; oznaczenia ZAŁOŻENIE | `/api/rubric` |
-| Archetypy | atrybuty archetypów z proweniencją i uzasadnieniem | `/api/archetypes` |
+| Przegląd | wniosek w jednym zdaniu; 5 wskaźników (ryzyko, wyjątki, droga do Rdzenia, promień rażenia, J) z objaśnieniami i różnicą względem wariantu A; przydział do stref (kolumny stref z polityką ruchu i urządzeniami); wykres R efekt. płaska sieć → po segmentacji; metoda, weryfikacja pełnym przeszukaniem i wrażliwość ±1 na żądanie; ostrzeżenia silnika | `/api/analyze` (`verify`, `sensitivity`) |
+| Urządzenia | tabela (Z, K, E, R efekt. płasko → po, wyjątki, pewność, Δ wzgl. A, wrażliwość ±1) albo plan domu (pomieszczenia); wyszukiwanie i filtr strefy; dodawanie urządzenia; „Jak czytać kolumny” | `/api/analyze` |
+| Przepływy i reguły | wyjątki od polityk; polityka stref (macierz) ze zwiniętym źródłem; przepływy według stref ze statusem; eksport raportu (md), tabeli (csv), wyniku (json) i reguł nftables z podglądem | `/api/analyze?format=…` |
+| Wrażliwość | przemiatanie jednego parametru (wykres J z przedziałem stabilnym, progami i podpowiedzią; progi; tabela punktów); podsumowanie wszystkich parametrów (wiersz → przemiatanie) | `/api/parameters`, `/api/sweep`, `/api/sweep/summary` |
+| Model oceny | kryteria osi Z z poziomami i źródłami; wzory, współczynniki i opcje silnika; punkty K; strefy; archetypy z proweniencją i uzasadnieniami atrybutów | `/api/rubric`, `/api/archetypes` |
+| Scenariusz | scenariusze wbudowane (wczytanie, przywrócenie oryginału); nazwa i pomieszczenia (zmiana nazwy, dodawanie, usuwanie pustych); eksport i import pliku | `/api/scenarios`, `/api/scenarios/{id}`, `/api/analyze` |
 
-Nagłówek: wybór scenariusza wbudowanego, λ, liczba sieci IoT, „Zgodność z prototypem” (wyłącza P1–P5, jak
-`--prototype-compat`), wariant A do porównań, „Cofnij” (50 kroków), eksport/import scenariusza.
+**Panel urządzenia** (otwierany z każdej strony kliknięciem urządzenia; adres `#/strona/urządzenie`):
+- *Dlaczego ta strefa* – uzasadnienie w 4 krokach: wybór strefy (porównanie stref możliwych: ryzyko łączne, wyjątki, J;
+  blokada S1; dziedziczenie strefy huba przez Zigbee), zaufanie Z (kryteria z poziomem, proweniencją, punktami i wagą;
+  po rozwinięciu źródło i uzasadnienie), ryzyko efektywne (K, E, R, I z osiągalnymi urządzeniami i drogami do Rdzenia),
+  przepływy ze statusem;
+- *Konfiguracja* – archetyp, pomieszczenie, dostęp zdalny, sterowanie lokalne, NAS, stan egzemplarza
+  (nadpisania = proweniencja `tested`), usunięcie.
+
+**Panel boczny**: analizowany dom, nawigacja, ustawienia analizy (λ, liczba sieci IoT, „Zgodność z prototypem” = bez P1–P5,
+jak `--prototype-compat`). **Pasek górny**: stan wyniku (aktualny / przeliczanie / odrzucony), wariant A, „Cofnij”.
 
 - **Eksport scenariusza** zapisuje JSON – to też poprawny YAML, więc plik działa w CLI: `python -m engine plik.json`.
   Import przyjmuje pełny scenariusz (`rooms` + `devices`); plik z `extends` trzeba najpierw rozwinąć. Przed przyjęciem
   importu frontend sprawdza go silnikiem (komunikaty błędów z `SchemaError`).
-- **Adres widoku**: `/ui/#zakładka` albo `/ui/#zakładka/urządzenie` (np. `#wyniki/kamera_wejscie`).
-- **Stan** (konfiguracja, wariant A, zakładka) zapisuje się w `localStorage` przeglądarki; wczytanie scenariusza
-  wbudowanego zastępuje konfigurację (z możliwością cofnięcia).
-- Błąd danych (422) wyświetla listę komunikatów silnika; poprzedni wynik zostaje wyszarzony jako nieaktualny.
+- **Stan** (konfiguracja, wariant A, wybrany parametr przemiatania) zapisuje się w `localStorage` (klucz `iot-seg-ui-v2`).
+- Błąd danych (422) wyświetla listę komunikatów silnika z przyciskiem „Cofnij”; poprzedni wynik zostaje wyszarzony.
+- Wyniki przemiatania i podsumowania są oznaczane jako nieaktualne po zmianie konfiguracji.
 
 ## Prezentacja stref
 
 Kolory S1/S2/S3 pochodzą z palety kategorialnej (niebieski, pomarańczowy, morski; Rdzeń – grafit, brak huba – szary),
-sprawdzonej walidatorem palety (rozróżnialność przy zaburzeniach widzenia barw, jasny i ciemny motyw).
-Celowo **nie** jest to „sygnalizacja świetlna” zielony–żółty–czerwony: strefy to grupy izolacji z różną polityką ruchu,
-a nie ranking zaufania (`docs/model.md` §9.4, wniosek W5). Kod strefy jest zawsze podany tekstem obok koloru.
+sprawdzonej walidatorem palety (rozróżnialność przy zaburzeniach widzenia barw w jasnym i ciemnym motywie; szarości
+Rdzenia i „brak huba” celowo neutralne). Celowo **nie** jest to „sygnalizacja świetlna” zielony–żółty–czerwony: strefy to
+grupy izolacji z różną polityką ruchu, a nie ranking zaufania (`docs/model.md` §9.4, wniosek W5). Kod i nazwa strefy są
+zawsze podane tekstem obok koloru. Motyw jasny/ciemny – według ustawień systemu.
 
 ## Testy
 
-- `tests/test_frontend.py` – serwowanie `/ui/`, ścieżki API użyte w `app.js`, kontrakt pól odpowiedzi.
-- Ręcznie/w przeglądarce: interakcje (edycja urządzenia, wariant A, Cofnij, przemiatanie, import z błędem, układ na
-  telefonie) sprawdzone w Chrome headless przez protokół DevTools; edycja kamery w gabinecie (VPN + lokalnie + NAS)
-  daje ten sam wynik co scenariusz `dom7_kamera_vpn` (J = 77,99).
+- `tests/test_frontend.py` (pytest) – serwowanie `/ui/`, ścieżki API, kontrakt `types.ts` ↔ odpowiedzi API, wartości
+  wyliczeniowe, edycja kamery w gabinecie (VPN + lokalnie + NAS) = scenariusz `dom7_kamera_vpn`.
+- `frontend/src/lib/lib.test.ts` (vitest) – formatowanie liczb, odmiana, parser wartości przemiatania.
+- Ręcznie w Chrome headless przez protokół DevTools: edycja kamery w panelu (J = 77,99 jak `dom7_kamera_vpn`), wariant A
+  i różnice, 3× „Cofnij” (powrót do J = 78,37), jedna sieć IoT, odrzucona konfiguracja, przemiatanie λ z podpowiedzią
+  na wykresie, układ na telefonie (390 px, bez przewijania w poziomie).
 
 ## Ograniczenia
 
@@ -61,3 +102,4 @@ a nie ranking zaufania (`docs/model.md` §9.4, wniosek W5). Kod strefy jest zaws
 - Rubryki i archetypów nie da się edytować w GUI (API ich nie przyjmuje); zmiana wymaga edycji `data/*.yaml`.
 - Wrażliwość ±1 i podsumowanie parametrów są liczone na żądanie (kilka–kilkadziesiąt sekund); dla dużych domów
   (`duzy_dom`) analiza podstawowa trwa ok. 0,2 s, wrażliwość ok. 4 s.
+- Zbudowane pliki w `app/static/` trzeba odświeżać ręcznie (`npm run build`) – test nie wykrywa przestarzałego buildu.

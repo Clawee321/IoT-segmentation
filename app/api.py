@@ -1,7 +1,7 @@
 """API HTTP frameworku segmentacji (FastAPI) – cienka warstwa nad silnikiem `engine`.
 
 Uruchomienie: `python -m app` (domyślnie http://127.0.0.1:8000: interfejs /ui/, dokumentacja API /docs).
-Opis punktów końcowych: docs/api.md; frontend (pliki statyczne w app/static/): docs/frontend.md.
+Opis punktów końcowych: docs/api.md; frontend (React, źródła w frontend/, zbudowany do app/static/): docs/frontend.md.
 """
 
 from __future__ import annotations
@@ -151,7 +151,7 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
     def sweep_summary(req: SummaryRequest, format: ExperimentFormat = "json") -> Response:
         return experiment_response(svc.run_summary(scenario_from(req), req.params), format)
 
-    # --- frontend (pliki statyczne, bez logiki modelu – docs/frontend.md) ---
+    # --- frontend (zbudowany React z frontend/, bez logiki modelu – docs/frontend.md) ---
 
     app.mount("/ui", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
 
