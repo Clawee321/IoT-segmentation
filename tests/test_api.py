@@ -11,6 +11,8 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.api import create_app  # noqa: E402
+from app import service as svc  # noqa: E402
+from app.diagram import DiagramOptions, network_dot  # noqa: E402
 from engine import analyze, load_scenario, to_dict, to_json, to_markdown, to_nftables  # noqa: E402
 from engine.schema import Provenance  # noqa: E402
 
@@ -21,7 +23,7 @@ ALL_SCENARIOS = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 
 @pytest.fixture(scope="module")
 def client() -> TestClient:
-    return TestClient(create_app())
+    return TestClient(create_app(static_dir=None))      # bez frontendu: `/` → /docs
 
 
 def norm(obj):
@@ -57,6 +59,16 @@ def test_health_and_root(client):
     r = client.get("/", follow_redirects=False)
     assert r.status_code in (302, 307) and r.headers["location"] == "/docs"
     assert client.get("/openapi.json").status_code == 200
+
+
+def test_frontend_served_at_root(tmp_path):
+    """Zbudowany frontend (index.html w katalogu statycznym) jest serwowany pod `/`; API i /docs działają dalej."""
+    (tmp_path / "index.html").write_text("<!doctype html><title>UI</title>", encoding="utf-8")
+    c = TestClient(create_app(static_dir=tmp_path))
+    r = c.get("/")
+    assert r.status_code == 200 and "<title>UI</title>" in r.text
+    assert c.get("/api/health").json()["status"] == "ok"
+    assert c.get("/docs").status_code == 200
 
 
 def test_rubric_has_sources_for_every_value(client, ref):
@@ -269,3 +281,89 @@ def test_structure_errors(client, body, contains):
 
 def test_unknown_format(client):
     assert_errors(post(client, {"scenario": {"extends": REFERENCE}}, "pdf"), contains="format")
+
+
+# ---------------------------------------------------------------------------
+# Interfejs graficzny: /api/view, /api/diagram, /api/normalize
+# ---------------------------------------------------------------------------
+
+
+def raw_of(name: str) -> dict:
+    return svc.scenario_to_raw(svc.ScenarioStore().load(name))
+
+
+@pytest.mark.parametrize("name", ALL_SCENARIOS)
+def test_view_matches_engine(client, name):
+    an = engine_result(name)
+    r = post(client, {"scenario": raw_of(name)}, path="/api/view")
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["summary"] == an.summary()
+    assert {d["id"]: d["zone"] for d in v["devices"]} == {i: x.zone for i, x in an.devices.items()}
+    assert v["explanations"] == norm({i: an.explain(i) for i in an.devices})
+    assert v["zone_order"] == svc.zone_order(an)
+    assert sorted(m for z in v["zone_info"].values() for m in z["members"]) == sorted(an.devices)
+    assert v["scenario_raw"] == raw_of(name)
+    assert v["headline"] == svc.headline(an)
+    for d in v["devices"]:
+        assert d["label"] and d["room_label"] and d["archetype_label"]
+
+
+def test_view_garden_camera_vpn_local_goes_to_s2(client):
+    """Edycja w interfejsie (kamera w ogrodzie: VPN + sterowanie lokalne) = wariant scenariusza referencyjnego → S2."""
+    raw = raw_of(REFERENCE)
+    cam = next(d for d in raw["devices"] if d["id"] == "kamera_ogrod")
+    cam.update(remote="vpn", local=True)
+    v = post(client, {"scenario": raw}, path="/api/view").json()
+    assert next(d for d in v["devices"] if d["id"] == "kamera_ogrod")["zone"] == "S2"
+    variant = post(client, {"scenario": {"extends": REFERENCE, "modify_devices": {
+        "kamera_ogrod": {"remote": "vpn", "local": True}}}}).json()
+    extra = ("label", "room_label", "archetype_label")      # opisy dodane przez widok (nie wynik silnika)
+    v["devices"] = [{k: x for k, x in d.items() if k not in extra} for d in v["devices"]]
+    assert {k: v[k] for k in variant} == variant
+
+
+def test_view_networks_setting(client):
+    for n in (1, 2, 3):
+        v = post(client, {"scenario": raw_of(REFERENCE), "networks": n}, path="/api/view").json()
+        an = analyze(load_scenario(SCENARIOS / f"{REFERENCE}.yaml").with_settings(iot_networks=n))
+        assert v["summary"] == an.summary() and v["scenario_raw"]["settings"]["iot_networks"] == n
+
+
+def test_view_validation_errors(client):
+    raw = raw_of(REFERENCE)
+    raw["devices"][3]["overrides"] = {"upd": "xyz"}
+    assert_errors(post(client, {"scenario": raw}, path="/api/view"), contains="xyz")
+
+
+@pytest.mark.parametrize("opts", [
+    {},
+    {"flat": True},
+    {"focus": "tv", "flow_types": ["cloud", "upd", "cli", "nas"]},
+    {"attacks": False, "details": False, "flow_types": ["nas"]},
+])
+def test_diagram_endpoint_is_network_dot(client, opts):
+    r = post(client, {"scenario": {"extends": REFERENCE}, "diagram": opts}, path="/api/diagram")
+    assert r.status_code == 200, r.text
+    full = {"flow_types": ["cloud", "cli", "nas"], "attacks": True, "flat": False, "focus": None, "details": True, **opts}
+    d = network_dot(engine_result(REFERENCE), DiagramOptions(**{**full, "flow_types": frozenset(full["flow_types"])}))
+    assert r.json() == {"dot": d.dot, "flows": d.flows, "attacks": d.attacks}
+
+
+def test_diagram_errors(client):
+    r = post(client, {"scenario": {"extends": REFERENCE}, "diagram": {"focus": "brak"}}, path="/api/diagram")
+    assert r.status_code == 404
+    assert_errors(post(client, {"scenario": {"extends": REFERENCE}, "diagram": {"flow_types": ["radio"]}},
+                       path="/api/diagram"))
+
+
+def test_normalize_expands_extends(client):
+    r = post(client, {"scenario": {"extends": REFERENCE, "remove_devices": ["tv"]}}, path="/api/normalize")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    expected = raw_of(REFERENCE)
+    expected["devices"] = [d for d in expected["devices"] if d["id"] != "tv"]
+    assert {k: body[k] for k in expected} == expected
+    assert isinstance(body["warnings"], list)
+    assert_errors(post(client, {"scenario": {"rooms": {}, "devices": [{"id": "x", "archetype": "?", "room": "?"}]}},
+                       path="/api/normalize"))

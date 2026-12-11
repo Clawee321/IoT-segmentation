@@ -1,5 +1,5 @@
 """Warstwa między API a silnikiem: dane frameworku, scenariusze wbudowane, budowa scenariusza z żądania,
-analiza i formaty wyniku. Bez zależności od FastAPI – można jej używać też z innego GUI.
+analiza, formaty wyniku i widok dla interfejsu graficznego. Bez zależności od FastAPI.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from engine import (
     merge_scenario, to_dict, to_json, to_markdown, to_nftables,
 )
 from engine.flows import FLOW_RULES
-from engine.rules import RULES
+from engine.fmt import f0, num, plural
+from engine.rules import CORE, RULES, nas_id
 from engine.schema import Archetype, Rubric, Sourced
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -195,8 +196,75 @@ def run_analysis(scn: Scenario) -> Analysis:
     return analyze(scn)
 
 
+# ---------------------------------------------------------------------------
+# Widok dla interfejsu graficznego (frontend React) – tylko wybór i opis pól wyniku, bez logiki modelu
+# ---------------------------------------------------------------------------
+
+
+def zone_order(an: Analysis) -> list[str]:
+    """Strefy do wyświetlenia: Rdzeń, strefy IoT dostępne przy tej liczbie sieci, „brak huba”, jeśli zajęta."""
+    return [CORE, *an.zones, *(["X"] if an.members("X") else [])]
+
+
+def headline(an: Analysis) -> str:
+    """Wniosek w jednym zdaniu – z liczników `Analysis.summary()`."""
+    s = an.summary()
+    parts = []
+    if s["pairs_flat"] or s["pairs"]:
+        pct = (f" (−{f0(100 * (1 - s['pairs'] / s['pairs_flat']))}%)"
+               if s["pairs_flat"] and s["pairs"] < s["pairs_flat"] else "")
+        parts.append(f"ścieżki ataku na cenne cele: {s['pairs_flat']} → {s['pairs']}{pct}")
+    parts.append(f"słabe urządzenia z drogą do Rdzenia: {s['core_reach_flat']} → {s['core_reach']}")
+    cost = (f"kosztem {s['exceptions']} {plural(s['exceptions'], 'wyjątku', 'wyjątków', 'wyjątków')} "
+            f"i {s['rejected']} "
+            f"{plural(s['rejected'], 'odrzuconego przepływu', 'odrzuconych przepływów', 'odrzuconych przepływów')}")
+    return "Segmentacja względem płaskiej sieci – " + "; ".join(parts) + f", {cost}."
+
+
+def thresholds_text(an: Analysis) -> str:
+    rub = an.scenario.rubric
+    return (f"Próg słabego urządzenia: Z < {num(rub.s1_gate.value)}; cenny cel: K ≥ {num(rub.target_threshold.value)} "
+            f"(oba progi – ZAŁOŻENIE, docs/model.md).")
+
+
+def view_payload(an: Analysis) -> dict[str, Any]:
+    """Wynik do wyświetlenia w interfejsie: `engine.to_dict` z uzasadnieniami wszystkich urządzeń oraz opisy
+    (nazwy urządzeń, pomieszczeń, archetypów i stref, polityka stref, kolory schematu, wniosek, progi)."""
+    from .diagram import palette
+
+    scn, rub = an.scenario, an.scenario.rubric
+    out = analysis_payload(an, explain=True)
+    for d in out["devices"]:
+        r = an.devices[d["id"]]
+        d.update(label=r.device.label, room_label=scn.rooms.get(r.device.room, r.device.room),
+                 archetype_label=r.arch.name)
+    zones = {}
+    for z in zone_order(an):
+        policy = rub.zones.get(z)
+        zones[z] = {
+            "code": z, "label": an.zone_label(z), "iot": bool(policy and policy.iot),
+            "vlan": policy.vlan if policy else None, "description": policy.description if policy else None,
+            "allows": dict(policy.allows) if policy else {}, "members": [r.id for r in an.members(z)],
+        }
+    out.update(
+        scenario_raw=scenario_to_raw(scn),
+        zone_order=zone_order(an),
+        zone_info=zones,
+        rooms=dict(scn.rooms),
+        nas=nas_id(scn),
+        headline=headline(an),
+        thresholds={"s1_gate": rub.s1_gate.value, "target_threshold": rub.target_threshold.value,
+                    "text": thresholds_text(an)},
+        rules=dict(RULES),
+        flow_rules=dict(FLOW_RULES),
+        data_categories={k: {"label": c.label, "sensitive": c.sensitive} for k, c in rub.data_categories.items()},
+        palette=palette(),
+    )
+    return out
+
+
 __all__ = [
     "MEDIA_TYPES", "NotFound", "ScenarioStore", "SCENARIOS_DIR", "analysis_payload", "apply_options",
-    "archetype_to_dict", "default_data", "explain_device", "render_analysis", "rubric_to_dict", "run_analysis",
-    "scenario_info", "scenario_to_raw",
+    "archetype_to_dict", "default_data", "explain_device", "headline", "render_analysis", "rubric_to_dict",
+    "run_analysis", "scenario_info", "scenario_to_raw", "thresholds_text", "view_payload", "zone_order",
 ]

@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Remote = Literal["relay", "vpn", "none"]
+FlowType = Literal["cloud", "upd", "cli", "nas"]
 AnalysisFormat = Literal["json", "md", "nft"]
 
 
@@ -105,3 +106,21 @@ class ScenarioOptions(_Strict):
 
 class AnalyzeRequest(ScenarioOptions):
     explain: bool = Field(False, description="dołącz uzasadnienia wszystkich urządzeń (tylko format json)")
+
+
+class NormalizeRequest(_Strict):
+    scenario: ScenarioIn
+
+
+class DiagramIn(_Strict):
+    """Opcje schematu sieci (`app.diagram.DiagramOptions`)."""
+
+    flow_types: list[FlowType] = Field(["cloud", "cli", "nas"], description="typy przepływów na schemacie")
+    attacks: bool = Field(True, description="ścieżki ataku")
+    flat: bool = Field(False, description="płaska sieć (punkt odniesienia) zamiast segmentacji")
+    focus: str | None = Field(None, description="pokaż tylko przepływy i ścieżki ataku tego urządzenia")
+    details: bool = Field(True, description="archetyp, Z, K i reguła w etykiecie urządzenia")
+
+
+class DiagramRequest(ScenarioOptions):
+    diagram: DiagramIn = Field(default_factory=DiagramIn)

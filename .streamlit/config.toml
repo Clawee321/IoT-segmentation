@@ -1,9 +1,0 @@
-# Konfiguracja interfejsu Streamlit (python -m ui / streamlit run ui/streamlit_app.py)
-[server]
-address = "127.0.0.1"   # tylko lokalnie – brak uwierzytelniania
-
-[browser]
-gatherUsageStats = false
-
-[theme]
-primaryColor = "#257de0"

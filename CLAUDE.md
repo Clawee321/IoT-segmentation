@@ -43,12 +43,15 @@ Studium przypadku: dom z 7 pomieszczeniami, 20 urządzeń (`scenarios/dom_rodzin
   i analizę wrażliwości (`--sweep`). Poprzedni model jest w tagu git `v1-pelny-model` – nie przywracać bez decyzji użytkownika.
 - API: FastAPI w `app/` – cienka warstwa nad silnikiem (bez logiki modelu), opis w `docs/api.md`.
   `app/service.py` nie zależy od FastAPI; testy `tests/test_api.py` porównują odpowiedzi API z wynikiem silnika.
-- Interfejs: Streamlit w `ui/` (od 2026-12-11 zamiast frontendu React – ten jest w historii git), opis `docs/frontend.md`.
-  Korzysta z silnika przez `app.service` (nie przez HTTP). NIE liczy modelu – edytuje scenariusz i wyświetla `engine.Analysis`.
-  Zakładki: Przegląd (wskaźniki, strefy, rekomendacje), Schemat sieci (Graphviz DOT z `ui/diagram.py`: strefy, urządzenia,
-  przepływy wg statusu F1–F7, ścieżki ataku; widok płaskiej sieci), Urządzenia, Przepływy i ataki, Konfiguracja, Eksport.
-  Logika bez Streamlit w `ui/diagram.py` i `ui/tables.py` – testy `tests/test_ui.py` (schemat i tabele ↔ wynik silnika,
-  edycja konfiguracji, AppTest). Strefy w kolorach kategorialnych, kod strefy zawsze tekstem.
+- Interfejs: React 19 + TypeScript + Vite w `frontend/` (od 2026-12-11 zamiast Streamlit – ten jest w historii git),
+  opis `docs/frontend.md`. Zbudowany do `app/static/` (commitowany) i serwowany przez API pod `/` – uruchomienie bez Node.
+  NIE liczy modelu – edytuje scenariusz i wyświetla wynik z `POST /api/view` (`svc.view_payload`: to_dict + uzasadnienia
+  + opisy, wniosek, kolory). Schemat sieci: DOT z `app/diagram.py` (`POST /api/diagram`; strefy, urządzenia `id=dev-<id>`,
+  przepływy wg statusu F1–F7, ścieżki ataku; widok płaskiej sieci) rysowany w przeglądarce przez Graphviz WASM
+  (`@viz-js/viz`), z przybliżaniem i kliknięciem urządzenia → panel uzasadnienia. Zakładki: Przegląd, Schemat sieci,
+  Urządzenia, Przepływy i ataki, Konfiguracja, Eksport. Testy: `tests/test_diagram.py`, `tests/test_api.py`,
+  `frontend/src/lib/lib.test.ts` (Vitest). Strefy w kolorach kategorialnych (`app.diagram.palette()`), kod strefy
+  zawsze tekstem; czytelność ważniejsza niż gęstość informacji.
 
 ## Struktura repozytorium (docelowa)
 - `engine/` – czysty silnik bez UI (schemat, punktacja, reguły i ścieżki ataku `rules.py`, przepływy, wynik, eksporty)
@@ -56,18 +59,21 @@ Studium przypadku: dom z 7 pomieszczeniami, 20 urządzeń (`scenarios/dom_rodzin
 - `scenarios/` – 3 konfiguracje domów, każda profilowana pod jeden problem (`docs/model.md` §8): dom_rodzinny (referencyjny:
   NAS jako droga do Rdzenia, VPN vs chmura), kawalerka (1 sieć IoT), mieszkanie_zigbee (najsłabsze ogniwo huba, `tested`)
 - `tests/` – testy jednostkowe i scenariuszowe
-- `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`) i warstwa usług `service.py` (bez FastAPI)
-- `ui/` – interfejs Streamlit (`streamlit_app.py`, schemat `diagram.py`, tabele i edycja `tables.py`, start `__main__.py`)
+- `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`), warstwa usług `service.py` (bez FastAPI),
+  schemat sieci DOT `diagram.py`, zbudowany frontend `static/`
+- `frontend/` – źródła interfejsu React (`src/views`, `src/components`, `src/lib`); `npm run build` → `app/static/`
 - `docs/` – dokumentacja projektu
 - `prototype/` – pierwszy prototyp (materiał historyczny; model optymalizacyjny, nie rozwijać)
 
 ## Polecenia
-Stos: Python ≥ 3.11, PyYAML, pytest; API: FastAPI + uvicorn (dodatek `[api]`, testy: httpx2); GUI: Streamlit + pandas (dodatek `[ui]`). Środowisko w `.venv` (Windows: `.venv\Scripts\python.exe`).
+Stos: Python ≥ 3.11, PyYAML, pytest; API: FastAPI + uvicorn (dodatek `[api]`, testy: httpx2); GUI: React + TypeScript + Vite
+(Node ≥ 20 tylko do zmian w `frontend/`). Środowisko w `.venv` (Windows: `.venv\Scripts\python.exe`).
 - Instalacja: `python -m venv .venv` i `.venv\Scripts\python.exe -m pip install -e ".[dev]"`
 - Testy: `.venv\Scripts\python.exe -m pytest`
 - Analiza: `.venv\Scripts\python.exe -m engine scenarios/dom_rodzinny.yaml [--format md|json|nft] [--networks 3] [-o plik]`
-- Interfejs: `.venv\Scripts\python.exe -m ui [--server.port 8501]` → http://127.0.0.1:8501/ (bez Node, bez działającego API)
-- API: `.venv\Scripts\python.exe -m app [--port 8000] [--reload]` → http://127.0.0.1:8000/docs (OpenAPI)
+- Interfejs + API: `.venv\Scripts\python.exe -m app [--port 8000] [--reload]` → http://127.0.0.1:8000/ (interfejs), /docs (OpenAPI)
+- Frontend (w `frontend/`): `npm install`, `npm run dev` (port 5173, /api → 8000), `npm test`, `npm run build` (→ `app/static/`,
+  zbudowane pliki commitować razem ze źródłami)
 
 ## Konwencje
 - Silnik deterministyczny: stałe ziarno, wynik zależy tylko od wejścia.

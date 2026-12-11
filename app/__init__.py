@@ -1,5 +1,5 @@
-"""Warstwa aplikacji: API HTTP (FastAPI) nad silnikiem `engine` i warstwa usług `app.service`.
+"""Warstwa aplikacji: API HTTP (FastAPI) nad silnikiem `engine`, warstwa usług `app.service`, schemat sieci
+`app.diagram` i zbudowany interfejs React (`app/static/`, źródła w `frontend/`).
 
-`app.service` nie zależy od FastAPI (używa jej też interfejs Streamlit `ui/`); `app.api` wymaga dodatku
-`pip install -e ".[api]"`.
+`app.service` i `app.diagram` nie zależą od FastAPI; `app.api` wymaga dodatku `pip install -e ".[api]"`.
 """

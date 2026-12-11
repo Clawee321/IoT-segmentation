@@ -8,7 +8,9 @@ Elementy schematu:
   - ścieżki ataku (słabe urządzenie → cenny cel, → Rdzeń) jako czerwone linie przerywane.
 Tryb „płaska sieć” pokazuje punkt odniesienia: wszystkie urządzenia w jednej sieci i ścieżki ataku bez segmentacji.
 
-Moduł nie zależy od Streamlit – `network_dot` zwraca tekst DOT (testy: tests/test_ui.py).
+Moduł nie zależy od interfejsu – `network_dot` zwraca tekst DOT (testy: tests/test_diagram.py). Frontend (React) rysuje
+go w przeglądarce (Graphviz WebAssembly); węzły urządzeń mają atrybut `id` = `dev-<id urządzenia>`, a ramki stref
+`zone-<kod>` – frontend rozpoznaje po nich kliknięcia. Kolory stref i przepływów dla legendy: `palette()`.
 """
 
 from __future__ import annotations
@@ -119,7 +121,8 @@ def _node(an: Analysis, r: DeviceResult, opts: DiagramOptions, zone_color: str) 
     color = "#111827" if opts.focus == r.id else zone_color
     shape = "cylinder" if r.id == nas_id(an.scenario) else "box"
     return f"{_nid(r.id)} " + _attrs(
-        label=_device_label(an, r, opts.details, opts.flat), tooltip=_device_tooltip(an, r), shape=shape,
+        id=f"dev-{r.id}", label=_device_label(an, r, opts.details, opts.flat), tooltip=_device_tooltip(an, r),
+        shape=shape,
         fillcolor=fill, color=color, penwidth=pen,
     )
 
@@ -162,8 +165,8 @@ def network_dot(an: Analysis, opts: DiagramOptions = DiagramOptions()) -> Diagra
         "digraph siec {",
         '  graph [rankdir=TB, compound=true, newrank=true, fontname="Helvetica", fontsize=12, nodesep=0.25, '
         'ranksep=0.55, bgcolor="transparent", pad=0.2];',
-        '  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, margin="0.12,0.06"];',
-        '  edge [fontname="Helvetica", fontsize=9, arrowsize=0.7];',
+        '  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, margin="0.12,0.06"];',
+        '  edge [fontname="Helvetica", fontsize=10, arrowsize=0.7];',
         "  internet " + _attrs(label="Internet\nchmury producentów", shape="ellipse", style="filled",
                                fillcolor="#f3f4f6", color="#6b7280", tooltip="Internet: chmury producentów (tcp/443)"),
         "  updates " + _attrs(label="Serwery\naktualizacji", shape="ellipse", style="filled", fillcolor="#f3f4f6",
@@ -204,7 +207,7 @@ def network_dot(an: Analysis, opts: DiagramOptions = DiagramOptions()) -> Diagra
         policy = rub.zones.get(z)
         tip = policy.description if policy else title
         L.append(f"  subgraph {_q('cluster_' + z)} {{")
-        L.append(f"    graph {_attrs(label=title, style='rounded,filled', color=color, fillcolor=tint, penwidth=2.5, fontsize=13, labeljust='l', tooltip=tip)};")
+        L.append(f"    graph {_attrs(id='zone-' + z, label=title, style='rounded,filled', color=color, fillcolor=tint, penwidth=2.5, fontsize=13, labeljust='l', tooltip=tip)};")
         if not ids:
             L.append(f"    {_q('empty_' + z)} " + _attrs(label="brak urządzeń", shape="plaintext", style="", fontcolor="#6b7280"))
         ip_ids = [i for i in ids if not devices[i].zigbee]
@@ -322,27 +325,26 @@ def network_dot(an: Analysis, opts: DiagramOptions = DiagramOptions()) -> Diagra
     return Diagram(dot="\n".join(L), flows=counts, attacks=attacks)
 
 
-def legend_html() -> str:
-    """Legenda schematu (HTML): strefy, statusy przepływów, oznaczenia urządzeń."""
-
-    def line(color: str, style: str, width: float) -> str:
-        dash = {"dashed": "6,4", "dotted": "2,3"}.get(style, "")
-        w = width + (1 if style == "bold" else 0)
-        return (f'<svg width="34" height="10" style="vertical-align:middle"><line x1="1" y1="5" x2="33" y2="5" '
-                f'stroke="{color}" stroke-width="{w}" stroke-dasharray="{dash}"/></svg>')
-
-    names = {ALLOWED: "dozwolony (F6)", CONDITIONAL: "warunkowy – dane wrażliwe, słabe szyfrowanie (F5)",
-             EXCEPTION: "wyjątek tylko dla urządzenia (F4, F7)", REJECTED: "odrzucony – utrata funkcji (F2, F3)",
-             RADIO: "radio Zigbee do huba (F1)"}
-    flows = "".join(f'<span style="margin-right:16px;white-space:nowrap">{line(*FLOW_STYLES[s])} {names[s]}</span>'
-                    for s in (ALLOWED, CONDITIONAL, EXCEPTION, REJECTED, RADIO))
-    attack = (f'<span style="white-space:nowrap">{line(ATTACK_COLOR, "dashed", 1.6)} ścieżka ataku '
-              f'(słabe → cenny cel / Rdzeń)</span>')
-    marks = ("<b>⚠ słabe</b> – Z &lt; próg; <b>⛔ blokada</b> – niespełnione wymaganie obowiązkowe EN 303 645; "
-             "<b>★ cenny cel</b> – K ≥ próg; jasnoczerwone tło = prawdopodobny punkt wejścia atakującego.")
-    return (f'<div style="font-size:0.85rem;line-height:1.9">'
-            f'<div><b>Przepływy:</b> {flows}{attack}</div><div>{marks}</div></div>')
+FLOW_STATUS_LABELS = {
+    ALLOWED: "dozwolony (F6)",
+    CONDITIONAL: "warunkowy – dane wrażliwe, słabe szyfrowanie (F5)",
+    EXCEPTION: "wyjątek tylko dla urządzenia (F4, F7)",
+    REJECTED: "odrzucony – utrata funkcji (F2, F3)",
+    RADIO: "radio Zigbee do huba (F1)",
+}
 
 
-__all__ = ["ATTACK_COLOR", "Diagram", "DiagramOptions", "FLOW_STYLES", "FLOW_TYPES", "ZONE_COLORS", "legend_html",
-           "network_dot"]
+def palette() -> dict[str, object]:
+    """Kolory schematu dla legendy i znaczników stref we frontendzie (jedno źródło kolorów)."""
+    return {
+        "zones": {z: {"color": c, "tint": ZONE_TINTS[z]} for z, c in ZONE_COLORS.items()},
+        "fallback": {"color": FALLBACK_COLOR, "tint": FALLBACK_TINT},
+        "flows": {s: {"color": c, "style": st, "width": w, "label": FLOW_STATUS_LABELS[s]}
+                  for s, (c, st, w) in FLOW_STYLES.items()},
+        "attack": ATTACK_COLOR,
+        "flow_types": dict(FLOW_TYPES),
+    }
+
+
+__all__ = ["ATTACK_COLOR", "Diagram", "DiagramOptions", "FLOW_STATUS_LABELS", "FLOW_STYLES", "FLOW_TYPES", "ZONE_COLORS",
+           "network_dot", "palette"]

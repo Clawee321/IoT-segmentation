@@ -1,8 +1,8 @@
 """API HTTP frameworku segmentacji (FastAPI) – cienka warstwa nad silnikiem `engine`.
 
 Uruchomienie: `python -m app` (domyślnie http://127.0.0.1:8000: dokumentacja API /docs).
-Opis punktów końcowych: docs/api.md. Interfejs graficzny to osobna aplikacja Streamlit (`python -m ui`,
-docs/frontend.md) – korzysta z silnika przez `app.service`, nie przez HTTP.
+Opis punktów końcowych: docs/api.md. Interfejs graficzny (React, źródła w frontend/, zbudowany do app/static/) jest
+serwowany pod `/` – docs/frontend.md; korzysta z punktów końcowych /api/view, /api/diagram i /api/normalize.
 """
 
 from __future__ import annotations
@@ -13,13 +13,16 @@ from typing import Any
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from engine import SchemaError, Scenario
 
 from . import service as svc
-from .models import AnalysisFormat, AnalyzeRequest, ScenarioOptions
+from .diagram import DiagramOptions, network_dot
+from .models import AnalysisFormat, AnalyzeRequest, DiagramRequest, NormalizeRequest, ScenarioOptions
 
-API_VERSION = "0.2.0"
+API_VERSION = "0.3.0"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def _text(text: str, fmt: str) -> Response:
@@ -30,14 +33,15 @@ def _loc(loc: tuple[Any, ...]) -> str:
     return ".".join(str(x) for x in loc)
 
 
-def create_app(scenarios_dir: Path | None = None) -> FastAPI:
-    """Tworzy aplikację; `scenarios_dir` – katalog scenariuszy wbudowanych (domyślnie scenarios/)."""
+def create_app(scenarios_dir: Path | None = None, static_dir: Path | None = STATIC_DIR) -> FastAPI:
+    """Tworzy aplikację; `scenarios_dir` – katalog scenariuszy wbudowanych (domyślnie scenarios/),
+    `static_dir` – zbudowany frontend (jeśli zawiera index.html, jest serwowany pod `/`)."""
     store = svc.ScenarioStore(Path(scenarios_dir) if scenarios_dir else svc.SCENARIOS_DIR)
     app = FastAPI(
         title="Segmentacja sieci smart home – API",
         version=API_VERSION,
         description=(
-            "Ocena urządzeń IoT, przydział stref sieci regułami decyzyjnymi (R0–R4), dozwolone przepływy i ścieżki "
+            "Ocena urządzeń IoT, przydział stref sieci regułami decyzyjnymi (R0–R7), dozwolone przepływy i ścieżki "
             "ataku dla konfiguracji domu. Wyniki liczy silnik `engine` (deterministyczny). Wartości oznaczone "
             "w rubryce jako ZAŁOŻENIE nie są skalibrowane (docs/model.md)."
         ),
@@ -70,9 +74,11 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
 
     # --- informacje --------------------------------------------------------
 
-    @app.get("/", include_in_schema=False)
-    def root() -> RedirectResponse:
-        return RedirectResponse("/docs")
+    has_ui = static_dir is not None and (Path(static_dir) / "index.html").is_file()
+    if not has_ui:
+        @app.get("/", include_in_schema=False)
+        def root() -> RedirectResponse:
+            return RedirectResponse("/docs")
 
     @app.get("/api/health", tags=["informacje"], summary="Stan usługi")
     def health() -> dict[str, Any]:
@@ -121,6 +127,32 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
     def explain(device_id: str, req: ScenarioOptions) -> dict[str, Any]:
         an = svc.run_analysis(scenario_from(req))
         return svc.explain_device(an, device_id)
+
+    # --- interfejs graficzny ----------------------------------------------
+
+    @app.post("/api/view", tags=["interfejs"],
+              summary="Wynik do wyświetlenia: to_dict + uzasadnienia wszystkich urządzeń + opisy stref i kolory")
+    def view(req: ScenarioOptions) -> dict[str, Any]:
+        return svc.view_payload(svc.run_analysis(scenario_from(req)))
+
+    @app.post("/api/diagram", tags=["interfejs"], summary="Schemat sieci w języku DOT (Graphviz)")
+    def diagram(req: DiagramRequest) -> dict[str, Any]:
+        an = svc.run_analysis(scenario_from(req))
+        o = req.diagram
+        if o.focus is not None and o.focus not in an.devices:
+            raise svc.NotFound(f"Brak urządzenia „{o.focus}” w scenariuszu „{an.scenario.name}”")
+        d = network_dot(an, DiagramOptions(flow_types=frozenset(o.flow_types), attacks=o.attacks, flat=o.flat,
+                                           focus=o.focus, details=o.details))
+        return {"dot": d.dot, "flows": d.flows, "attacks": d.attacks}
+
+    @app.post("/api/normalize", tags=["interfejs"],
+              summary="Sprawdzenie konfiguracji i rozwinięcie extends – scenariusz w formacie do edycji")
+    def normalize(req: NormalizeRequest) -> dict[str, Any]:
+        scn = store.build(req.scenario.to_raw())
+        return {**svc.scenario_to_raw(scn), "warnings": list(scn.warnings)}
+
+    if has_ui:
+        app.mount("/", StaticFiles(directory=static_dir, html=True), name="ui")
 
     return app
 

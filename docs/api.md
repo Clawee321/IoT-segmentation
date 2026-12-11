@@ -12,9 +12,10 @@ silnika dla tego samego wejścia.
 .venv\Scripts\python.exe -m app [--host 127.0.0.1] [--port 8000] [--reload]
 ```
 
-Dokumentacja interaktywna (OpenAPI): `http://127.0.0.1:8000/docs` (`/` przekierowuje na nią). Interfejs
-graficzny to osobna aplikacja Streamlit (`python -m ui`, `docs/frontend.md`) – nie korzysta z API HTTP, tylko z `app.service`. Domyślnie serwer nasłuchuje tylko lokalnie; API nie ma uwierzytelniania
-ani CORS – nie wystawiać go poza komputer bez dodatkowej warstwy.
+Dokumentacja interaktywna (OpenAPI): `http://127.0.0.1:8000/docs`. Pod `/` serwer udostępnia interfejs graficzny
+(React, zbudowany do `app/static/`, `docs/frontend.md`); jeśli `app/static/index.html` nie istnieje, `/` przekierowuje
+na `/docs`. Domyślnie serwer nasłuchuje tylko lokalnie; API nie ma uwierzytelniania ani CORS – nie wystawiać go poza
+komputer bez dodatkowej warstwy.
 
 ## Punkty końcowe
 
@@ -28,6 +29,23 @@ ani CORS – nie wystawiać go poza komputer bez dodatkowej warstwy.
 | `GET /api/scenarios/{id}/analysis?format=…&networks=…&explain=…` | analiza scenariusza wbudowanego | `python -m engine scenarios/{id}.yaml` |
 | `POST /api/analyze?format=json\|md\|nft` | analiza dowolnej konfiguracji | `--format` |
 | `POST /api/explain/{urządzenie}` | uzasadnienie oceny, strefy i ścieżek ataku jednego urządzenia (`Analysis.explain`) | – |
+| `POST /api/view` | wynik do wyświetlenia w interfejsie (niżej) | – |
+| `POST /api/diagram` | schemat sieci w języku DOT (`app.diagram.network_dot`) | – |
+| `POST /api/normalize` | sprawdzenie konfiguracji silnikiem i rozwinięcie `extends` – scenariusz w formacie do edycji + ostrzeżenia | – |
+
+### Punkty końcowe interfejsu graficznego
+
+Bez własnej logiki modelu – wybierają i opisują pola wyniku silnika (`app.service.view_payload`, `app/diagram.py`):
+
+- `POST /api/view` (treść jak `/api/explain`: `scenario`, `networks`) – `engine.to_dict` z `explanations` wszystkich
+  urządzeń oraz opisami: `label`, `room_label`, `archetype_label` urządzeń; `scenario_raw` (scenariusz po rozwinięciu
+  `extends`, do edycji); `zone_order`, `zone_info` (nazwa, VLAN, polityka ruchu, urządzenia strefy); `rooms`; `nas`;
+  `headline` (wniosek w jednym zdaniu); `thresholds`; `rules`, `flow_rules`; `data_categories`; `palette` (kolory stref
+  i statusów przepływów schematu – jedno źródło kolorów dla legendy).
+- `POST /api/diagram` – `{"scenario": …, "networks": …, "diagram": {"flow_types": ["cloud","cli","nas"], "attacks": true,
+  "flat": false, "focus": null, "details": true}}` → `{"dot": "...", "flows": {status: liczba}, "attacks": n}`.
+  Węzły urządzeń mają `id="dev-<id>"`, ramki stref `id="zone-<kod>"`. Nieznane `focus` → 404.
+- `POST /api/normalize` – `{"scenario": …}` (np. wczytany plik YAML) → scenariusz w formacie `GET /api/scenarios/{id}`.
 
 `format=json` zwraca strukturę `engine.to_dict`: `summary` (ścieżki ataku przed i po, wyjątki, odrzucone przepływy,
 dane wrażliwe wychodzące z domu), `devices` (strefa, reguła, uzasadnienie, Z, K, słabe / cenny cel / blisko progu,
