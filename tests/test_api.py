@@ -69,7 +69,9 @@ def test_rubric_has_sources_for_every_value(client, ref):
     assert all(cap["source"] for cap in rub["capabilities"].values())
     assert rub["s1_gate"]["value"] == ref.rubric.s1_gate.value
     assert rub["target_threshold"]["assumption"] is ref.rubric.target_threshold.is_assumption
-    assert set(rub["rules"]) == {"R0", "R1", "R2", "R3", "R4"}
+    assert list(rub["rules"]) == [f"R{i}" for i in range(8)]
+    assert list(rub["flow_rules"]) == [f"F{i}" for i in range(1, 8)]
+    assert rub["criteria"]["cred"]["levels"]["universal"]["violates"] == "5.1-1"
     assert set(rub["zones"]) == set(ref.rubric.zones)
     assert rub["networks"] == {str(n): list(z) for n, z in ref.rubric.networks.items()}
 
@@ -165,7 +167,8 @@ def test_overrides_match_cli_semantics(client, ref):
 def test_variant_tv_without_nas_closes_core(client):
     body = {"scenario": {"extends": REFERENCE, "modify_devices": {"tv": {"nas": False}}}}
     out = post(client, body).json()
-    assert out["summary"]["core_reach"] == 0 and out["recommendations"] == []
+    assert out["summary"]["core_reach"] == 0 and out["summary"]["rejected"] == 0
+    assert out["rejected"] == [] and not any("„tv”" in r for r in out["recommendations"])
 
 
 @pytest.mark.parametrize("fmt, render, media", [

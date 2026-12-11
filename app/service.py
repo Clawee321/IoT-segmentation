@@ -14,6 +14,7 @@ from engine import (
     Analysis, Scenario, SchemaError, analyze, build_scenario, load_archetypes, load_rubric, load_scenario,
     merge_scenario, to_dict, to_json, to_markdown, to_nftables,
 )
+from engine.flows import FLOW_RULES
 from engine.rules import RULES
 from engine.schema import Archetype, Rubric, Sourced
 
@@ -55,19 +56,25 @@ def rubric_to_dict(rub: Rubric) -> dict[str, Any]:
                 "label": c.label, "source": c.source, "refs": list(c.refs), "weight": _sourced(c.weight),
                 "worst": c.worst_key,
                 "levels": {
-                    lk: {"label": lv.label, "points": lv.points, "source": lv.source, "note": lv.note}
+                    lk: {"label": lv.label, "points": lv.points, "source": lv.source, "note": lv.note,
+                         "violates": lv.violates}
                     for lk, lv in c.levels.items()
                 },
             }
             for k, c in rub.criteria.items()
         },
         "capabilities": {
-            k: {"label": c.label, "points": c.points, "source": c.source} for k, c in rub.capabilities.items()
+            k: {"label": c.label, "points": c.points, "source": c.source, "data": c.data}
+            for k, c in rub.capabilities.items()
+        },
+        "data_categories": {
+            k: {"label": c.label, "sensitive": c.sensitive, "source": c.source} for k, c in rub.data_categories.items()
         },
         "s1_gate": _sourced(rub.s1_gate),
         "target_threshold": _sourced(rub.target_threshold),
         "near_gate_margin": _sourced(rub.near_gate_margin),
         "rules": dict(RULES),
+        "flow_rules": dict(FLOW_RULES),
         "zones": {
             k: {"label": z.label, "vlan": z.vlan, "iot": z.iot, "description": z.description, "allows": dict(z.allows)}
             for k, z in rub.zones.items()

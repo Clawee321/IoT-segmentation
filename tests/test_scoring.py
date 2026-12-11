@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from engine.schema import Provenance
-from engine.scoring import consequence, effective_value, needs_cloud, trust_score
+from engine.scoring import consequence, effective_value, trust_score
 
 from .helpers import ARCHETYPES, scenario
 
@@ -49,12 +49,3 @@ def test_consequence_is_max_capability():
     assert consequence(scn, ARCHETYPES["tv"]) == 8       # media 5, mic 8
     assert consequence(scn, ARCHETYPES["cheap_cam"]) == 9
 
-
-@pytest.mark.parametrize(
-    "archetype, remote, cloud",
-    [("cheap_cam", "relay", True), ("cheap_cam", "none", True), ("lock", "relay", True), ("lock", "vpn", False),
-     ("lock", "none", False), ("hub", "none", False)],
-)
-def test_needs_cloud(archetype, remote, cloud):
-    scn, d = _one(archetype, remote=remote)
-    assert needs_cloud(ARCHETYPES[archetype], d) is cloud

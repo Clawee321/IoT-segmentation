@@ -8,6 +8,10 @@
 # sprawdzone z tekstem normy (zestawienie i zmiany względem V2.1.1: docs/sources.md).
 # `note` poziomu skali = interpretacja poziomu przez provisions normy (ZAŁOŻENIE autorów, nie treść normy).
 # Wartości punktowe i wagi pozostają ZAŁOŻENIEM.
+# `violates` poziomu = provision obowiązkowe (M) EN 303 645, którego poziom nie spełnia (status M według `source`
+# kryterium). Urządzenie z takim poziomem (wartość efektywna, więc także `unknown`) jest słabe niezależnie od Z
+# i trafia do kwarantanny regułą R3 – ZAŁOŻENIE modelu: średnia ważona nie może ukryć niespełnionego wymagania
+# obowiązkowego.
 # Skróty w refs: TS 103 701 = ETSI TS 103 701 V2.1.1 (2025-05) – procedury testów dla proweniencji `tested`;
 # TR 103 621 = ETSI TR 103 621 V2.1.1 (2025-07) – przykłady wdrożeń; CRA = rozporządzenie (UE) 2024/2847.
 
@@ -23,7 +27,7 @@ criteria:
       - "CRA: zał. I cz. I pkt 2 lit. b (bezpieczna konfiguracja domyślna) i lit. d (ochrona przed nieuprawnionym dostępem)"
     weight: {value: 0.20, source: ZAŁOŻENIE}
     scale:
-      universal: {points: 0, label: uniwersalne, source: ZAŁOŻENIE,
+      universal: {points: 0, label: uniwersalne, source: ZAŁOŻENIE, violates: "5.1-1",
                   note: "niezgodne z 5.1-1 (hasło wspólne dla wszystkich egzemplarzy)"}
       unique: {points: 6, label: unikalne dla egzemplarza, source: ZAŁOŻENIE,
                note: "5.1-1 spełnione hasłem fabrycznym unikalnym dla egzemplarza; wymaga też 5.1-2"}
@@ -38,7 +42,7 @@ criteria:
       - "CRA: zał. I cz. I pkt 2 lit. c (aktualizacje bezpieczeństwa, domyślnie automatyczne); zał. I cz. II pkt 7 i 8"
     weight: {value: 0.20, source: ZAŁOŻENIE}
     scale:
-      none: {points: 0, label: brak, source: ZAŁOŻENIE,
+      none: {points: 0, label: brak, source: ZAŁOŻENIE, violates: "5.3-2",
              note: "brak mechanizmu aktualizacji (5.3-2 niespełnione); wtedy 5.3-14 i 5.3-15A – urządzenie powinno dać się odizolować"}
       manual: {points: 4, label: ręczne, source: ZAŁOŻENIE,
                note: "mechanizm aktualizacji jest (5.3-2, 5.3-3), ale bez automatyzacji z 5.3-4A/5.3-4B"}
@@ -53,7 +57,7 @@ criteria:
       - "CRA: zał. I cz. II pkt 5 (polityka CVD) i pkt 6 (adres kontaktowy do zgłaszania podatności); art. 14 (zgłaszanie aktywnie wykorzystywanych podatności, stosowany od 11.09.2026)"
     weight: {value: 0.15, source: ZAŁOŻENIE}
     scale:
-      absent: {points: 0, label: brak polityki, source: ZAŁOŻENIE,
+      absent: {points: 0, label: brak polityki, source: ZAŁOŻENIE, violates: "5.2-1",
                note: "5.2-1 niespełnione"}
       partial: {points: 5, label: kontakt bez polityki, source: ZAŁOŻENIE,
                 note: "jest kontakt do zgłoszeń, ale brak terminów wymaganych przez 5.2-1"}
@@ -68,7 +72,7 @@ criteria:
       - "CRA: zał. I cz. I pkt 2 lit. e (poufność) i lit. f (integralność)"
     weight: {value: 0.20, source: ZAŁOŻENIE}
     scale:
-      none: {points: 0, label: brak, source: ZAŁOŻENIE,
+      none: {points: 0, label: brak, source: ZAŁOŻENIE, violates: "5.5-1",
              note: "5.5-1 niespełnione"}
       partial: {points: 4, label: częściowe, source: ZAŁOŻENIE,
                 note: "szyfrowana tylko część komunikacji; 5.8-2 (np. strumień wideo z kamery) niezapewnione"}
@@ -108,16 +112,28 @@ criteria:
 # Oś K: konsekwencje przejęcia funkcji urządzenia (0–10). K urządzenia = maksimum z jego funkcji;
 # K ≥ target_threshold oznacza cenny cel w ścieżkach ataku.
 capabilities:
-  video: {points: 9, label: obraz, source: ZAŁOŻENIE}
-  mic: {points: 8, label: mikrofon, source: ZAŁOŻENIE}
-  lock: {points: 10, label: dostęp fizyczny, source: ZAŁOŻENIE}
-  presence: {points: 5, label: obecność, source: ZAŁOŻENIE}
-  appliance: {points: 4, label: AGD, source: ZAŁOŻENIE}
-  light: {points: 2, label: oświetlenie, source: ZAŁOŻENIE}
-  media: {points: 5, label: multimedia, source: ZAŁOŻENIE}
-  hub: {points: 7, label: bramka, source: ZAŁOŻENIE}
+  video: {points: 9, label: obraz, data: obraz, source: ZAŁOŻENIE}
+  mic: {points: 8, label: mikrofon, data: dzwiek, source: ZAŁOŻENIE}
+  lock: {points: 10, label: dostęp fizyczny, data: dostep, source: ZAŁOŻENIE}
+  presence: {points: 5, label: obecność, data: obecnosc, source: ZAŁOŻENIE}
+  appliance: {points: 4, label: AGD, data: sterowanie, source: ZAŁOŻENIE}
+  light: {points: 2, label: oświetlenie, data: sterowanie, source: ZAŁOŻENIE}
+  media: {points: 5, label: multimedia, data: multimedia, source: ZAŁOŻENIE}
+  hub: {points: 7, label: bramka, data: sterowanie, source: ZAŁOŻENIE}
   data: {points: 10, label: dane domowników, source: ZAŁOŻENIE}
   client: {points: 9, label: kontroler, source: ZAŁOŻENIE}
+
+# Kategorie danych niesionych przez przepływy (`data` funkcji urządzenia). Hub niesie też dane swoich urządzeń Zigbee.
+# Kategoria nie zmienia przydziału – raport pokazuje, które dane wrażliwe wychodzą z domu do chmury producenta
+# i czy kanał jest uwierzytelniony (kryterium enc). sensitive = dane osobowe w rozumieniu EN 303 645 V3.1.3 §5.8.
+data_categories:
+  obraz: {label: obraz z kamery, sensitive: true,
+          source: "ETSI EN 303 645 V3.1.3 (2024-09), 5.8-2 NOTE: strumień wideo z kamery domowej jako przykład wrażliwych danych osobowych"}
+  dzwiek: {label: dźwięk z mikrofonu, sensitive: true, source: "ZAŁOŻENIE – nagrania z domu jako dane osobowe, por. EN 303 645 V3.1.3 §5.8"}
+  obecnosc: {label: obecność domowników, sensitive: true, source: "ZAŁOŻENIE – zdarzenia ruchu i drzwi zdradzają, kiedy dom jest pusty"}
+  dostep: {label: zdarzenia dostępu (zamek), sensitive: true, source: "ZAŁOŻENIE – historia otwarć drzwi zdradza obecność i zwyczaje domowników"}
+  multimedia: {label: multimedia, sensitive: false, source: ZAŁOŻENIE}
+  sterowanie: {label: polecenia i stan urządzenia, sensitive: false, source: ZAŁOŻENIE}
 
 # Minimalne Z, przy którym urządzenie wymagające chmury może trafić do strefy zaufanej S1.
 s1_gate: {value: 6, source: ZAŁOŻENIE}
@@ -128,18 +144,32 @@ target_threshold: {value: 7, source: ZAŁOŻENIE}
 # Przydział „blisko progu”: |Z − s1_gate| < margines – raport zaznacza, że strefa zależy od dokładności oceny.
 near_gate_margin: {value: 0.5, source: ZAŁOŻENIE}
 
-# Reguły przydziału (engine/rules.py, docs/model.md §3) – pierwsza pasująca wygrywa:
-#   R0  zasób domowników (core)                       → C  Rdzeń
-#   R1  urządzenie Zigbee                             → strefa huba (brak adresu IP)
-#   R2  nie potrzebuje chmury (hybrid + vpn/none)     → S2 lokalne
-#   R3  potrzebuje chmury i Z ≥ s1_gate               → S1 zaufane
-#   R4  potrzebuje chmury i Z < s1_gate               → S3 kwarantanna
-# Hub: Z w R3/R4 = min(Z huba, Z jego urządzeń Zigbee) – najsłabsze ogniwo.
-# Strefa niedostępna przy danej liczbie sieci: Z ≥ s1_gate → S1, w przeciwnym razie S3.
+# Słabe urządzenie (punkt wejścia ataku): Z < s1_gate albo poziom z `violates` (wymaganie obowiązkowe niespełnione).
+#
+# Reguły przydziału (engine/rules.py, docs/model.md §4) – pierwsza pasująca wygrywa:
+#   R0  zasób domowników (core)                               → C  Rdzeń
+#   R1  Zigbee, w domu jest hub                               → strefa huba (brak adresu IP)
+#   R2  Zigbee bez huba                                       → X  izolowane radiowo
+#   R3  wymaganie obowiązkowe niespełnione (hub: także
+#       w jego sieci Zigbee)                                  → S3 kwarantanna
+#   R4  Z < s1_gate (hub: najsłabsze ogniwo)                  → S3 kwarantanna
+#   R5  brak przepływu do chmury producenta                   → S2 lokalne
+#   R6  przepływ do chmury                                    → S1 zaufane
+#   R7  strefy z R5/R6 nie ma przy danej liczbie sieci        → najbliższa dostępna: S2 → S1 → S3
+#
+# Reguły przepływów (engine/flows.py, docs/model.md §5) – status każdego wymaganego przepływu, pierwsza pasująca:
+#   F1  radio Zigbee                                          → radio (tylko do huba)
+#   F2  do Rdzenia (NAS), urządzenie słabe                    → odrzucony (utrata funkcji)
+#   F3  do Rdzenia, w strefie są słabe urządzenia             → odrzucony (utrata funkcji)
+#   F4  do Rdzenia, pozostałe                                 → wyjątek (tylko to urządzenie → NAS)
+#   F5  do chmury z danymi wrażliwymi, szyfrowanie słabsze
+#       niż najlepszy poziom skali „enc”                      → warunkowy (ostrzeżenie prywatności)
+#   F6  mieści się w polityce strefy                          → dozwolony
+#   F7  pozostałe poza polityką (np. z Rdzenia do S3)         → wyjątek ograniczony do urządzenia
 
 # Polityka stref. allows: czy przepływ danego typu mieści się w polityce domyślnej strefy
 # (cloud = chmura producenta, upd = serwery aktualizacji, cli = ruch inicjowany z Rdzenia).
-# Przepływ do NAS (ruch IoT → Rdzeń) jest zawsze wyjątkiem.
+# Przepływ do NAS (ruch IoT → Rdzeń) nigdy nie mieści się w polityce – jego status rozstrzygają reguły F3/F4.
 zones:
   C:
     label: Rdzeń

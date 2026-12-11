@@ -1,6 +1,6 @@
-/* Komponenty pojęć frameworku: strefa, proweniencja, polityka ruchu strefy, status przepływu.
+/* Komponenty pojęć frameworku: strefa, proweniencja, polityka ruchu strefy, status przepływu, kategorie danych.
  * Etykiety stref pochodzą z rubryki (GET /api/rubric). */
-import { Check, CircleAlert, Minus, X } from 'lucide-react';
+import { Ban, Check, CircleAlert, Minus, X } from 'lucide-react';
 import type { FlowStatus, Provenance, ZonePolicy } from '../api/types';
 import { useStore } from '../state/store';
 import { Badge, cx } from './ui';
@@ -58,9 +58,11 @@ export function PolicyList({ allows, compact }: { allows: ZonePolicy; compact?: 
   );
 }
 
-export const FLOW_STATUS: Record<FlowStatus, { short: string; label: string; tone: 'good' | 'warn' | 'neutral' }> = {
+export const FLOW_STATUS: Record<FlowStatus, { short: string; label: string; tone: 'good' | 'warn' | 'bad' | 'neutral' }> = {
   'dozwolony': { short: 'dozwolony', label: 'dozwolony przez politykę strefy', tone: 'good' },
+  'warunkowy': { short: 'warunkowy', label: 'dozwolony z ostrzeżeniem – dane wrażliwe opuszczają dom słabo szyfrowanym kanałem', tone: 'warn' },
   'wyjątek': { short: 'wyjątek', label: 'wymaga wyjątku w zaporze', tone: 'warn' },
+  'odrzucony': { short: 'odrzucony', label: 'odrzucony – otworzyłby słabym urządzeniom drogę do Rdzenia (utrata funkcji)', tone: 'bad' },
   'radio': { short: 'radio', label: 'radio – poza siecią IP (łączy się tylko z hubem)', tone: 'neutral' },
 };
 
@@ -68,17 +70,36 @@ export const FLOW_STATUS: Record<FlowStatus, { short: string; label: string; ton
 export function FlowStatusBadge({ status, full }: { status: FlowStatus; full?: boolean }) {
   const s = FLOW_STATUS[status];
   if (!s) return <Badge>{status}</Badge>;
-  const Icon = status === 'dozwolony' ? Check : status === 'wyjątek' ? CircleAlert : Minus;
+  const Icon = status === 'dozwolony' ? Check : status === 'wyjątek' || status === 'warunkowy' ? CircleAlert
+    : status === 'odrzucony' ? Ban : Minus;
   return <Badge tone={s.tone} title={s.label}><Icon size={12} />{full ? s.label : s.short}</Badge>;
 }
 
-/** Kod reguły przydziału (R0–R4); opis reguły z rubryki w podpowiedzi. */
+/** Kod reguły przydziału (R0–R7) albo przepływu (F1–F7); opis reguły z rubryki w podpowiedzi. */
 export function RuleBadge({ rule }: { rule: string }) {
-  const rules = useStore(s => s.rubric?.rules);
+  const rubric = useStore(s => s.rubric);
   return (
-    <span title={rules?.[rule] ?? rule}
+    <span title={rubric?.rules[rule] ?? rubric?.flow_rules[rule] ?? rule}
       className="inline-flex shrink-0 items-center rounded border border-line bg-surface-2 px-1 font-mono text-[11.5px] text-muted">
       {rule}
+    </span>
+  );
+}
+
+/** Kategorie danych niesione przez przepływ; dane wrażliwe wyróżnione. Etykiety z rubryki. */
+export function DataTags({ keys }: { keys: string[] }) {
+  const cats = useStore(s => s.rubric?.data_categories);
+  if (!keys.length) return null;
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {keys.map(k => {
+        const c = cats?.[k];
+        return (
+          <Badge key={k} tone={c?.sensitive ? 'accent' : 'neutral'} title={c?.sensitive ? 'dane wrażliwe' : undefined}>
+            {c?.label ?? k}
+          </Badge>
+        );
+      })}
     </span>
   );
 }

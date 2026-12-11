@@ -184,7 +184,9 @@ def test_types_contract(client, analysis):
     c.check("Summary", analysis["summary"])
     c.check("DeviceResult", analysis["devices"])
     c.check("Flow", [f for d in analysis["devices"] for f in d["flows"]])
-    c.check("FlowException", analysis["exceptions"])
+    c.check("FlowException", analysis["exceptions"] + analysis["rejected"])
+    assert analysis["rejected"], "scenariusz referencyjny powinien mieć odrzucony przepływ (F2)"
+    c.check("DataOut", analysis["data_out"])
     c.check("PathsComparison", analysis["paths"])
     c.check("AttackPaths", [analysis["paths"]["flat"], analysis["paths"]["segmented"]])
     expl = analysis["explanations"]
@@ -195,6 +197,9 @@ def test_types_contract(client, analysis):
     c.check("DeviceExplanation", dev_expl)
     c.check("CriterionExplained", [k for x in dev_expl for k in x["criteria"]])
     c.check("FlowExplained", [f for x in dev_expl for f in x["flows"]])
+    c.check("FlowProfile", [x["profile"] for x in dev_expl])
+    c.check("SensitiveOut", [x["sensitive_out"] for x in dev_expl if x["sensitive_out"]])
+    c.check("DataExplained", [d for x in dev_expl for f in x["flows"] for d in f["data"]])
 
     # rubryka i archetypy
     rub = client.get("/api/rubric").json()
@@ -204,6 +209,7 @@ def test_types_contract(client, analysis):
     c.check("Sourced", [rub["s1_gate"], rub["target_threshold"], rub["near_gate_margin"],
                         *(cr["weight"] for cr in rub["criteria"].values())])
     c.check("Capability", list(rub["capabilities"].values()))
+    c.check("DataCategory", list(rub["data_categories"].values()))
     c.check("Zone", list(rub["zones"].values()))
     c.check("ZonePolicy", [z["allows"] for z in rub["zones"].values()])
     for cr in rub["criteria"].values():
@@ -244,6 +250,9 @@ def test_enumerations_known_to_frontend(client, analysis):
     assert parse_union(TYPES_SRC, "Remote") == {"relay", "vpn", "none"}
     rules = parse_union(TYPES_SRC, "Rule")
     assert {d["rule"] for d in analysis["devices"]} <= rules == set(client.get("/api/rubric").json()["rules"])
+    flow_rules = parse_union(TYPES_SRC, "FlowRule")
+    api_flow_rules = {f["rule"] for d in analysis["devices"] for f in d["flows"]}
+    assert api_flow_rules <= flow_rules == set(client.get("/api/rubric").json()["flow_rules"])
 
 
 def _zones(result: dict) -> dict[str, str]:
@@ -271,7 +280,7 @@ def test_frontend_edit_matches_variant_scenario(client):
     ref = client.post("/api/analyze", json={"scenario": {
         "extends": REFERENCE, "modify_devices": {"kamera_ogrod": {"remote": "vpn", "local": True}}}}).json()
     assert _zones(edited) == _zones(ref) and edited["summary"] == ref["summary"]
-    assert _zones(edited)["kamera_ogrod"] == "S2"     # bez chmury → strefa lokalna (R2)
+    assert _zones(edited)["kamera_ogrod"] == "S2"     # bez chmury → strefa lokalna (R5)
 
 
 def test_types_parser():

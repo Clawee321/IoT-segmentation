@@ -2,6 +2,7 @@
 
 Z = Σ wᵢ·pᵢ / Σ wᵢ   (atrybut „unknown” → najgorsza wartość skali)
 K = max punktów funkcji urządzenia
+Blokada: poziom efektywny z `violates` – wymaganie obowiązkowe (M) EN 303 645 niespełnione (reguła R3)
 """
 
 from __future__ import annotations
@@ -25,6 +26,18 @@ class CriterionScore:
 class TrustScore:
     Z: float
     criteria: tuple[CriterionScore, ...]
+
+
+@dataclass(frozen=True)
+class Violation:
+    """Niespełnione wymaganie obowiązkowe: kryterium, poziom efektywny i provision EN 303 645."""
+    criterion: str
+    level: str
+    provision: str
+
+    def text(self, scn: Scenario) -> str:
+        c = scn.rubric.criteria[self.criterion]
+        return f"{c.label.lower()}: {c.levels[self.level].label} ({self.provision})"
 
 
 def attribute(scn: Scenario, device: Device, criterion: str) -> tuple[str, Provenance]:
@@ -62,6 +75,12 @@ def consequence(scn: Scenario, arch: Archetype) -> float:
     return max([0, *(caps[c].points for c in arch.capabilities)])
 
 
-def needs_cloud(arch: Archetype, device: Device) -> bool:
-    """Czy urządzenie potrzebuje chmury producenta: funkcje tylko w chmurze albo dostęp zdalny przez chmurę."""
-    return arch.cloud == "only" or (arch.cloud == "hybrid" and device.remote == "relay")
+
+def violations(scn: Scenario, device: Device) -> tuple[Violation, ...]:
+    """Wymagania obowiązkowe niespełnione przez wartości efektywne egzemplarza („unknown” → najgorszy poziom)."""
+    out = []
+    for key, crit in scn.rubric.criteria.items():
+        eff = effective_value(scn, device, key)
+        if crit.levels[eff].violates:
+            out.append(Violation(key, eff, crit.levels[eff].violates))
+    return tuple(out)

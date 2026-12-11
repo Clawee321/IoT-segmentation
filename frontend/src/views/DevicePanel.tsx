@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { DeviceExplanation, Remote } from '../api/types';
 import { Alert, Badge, Button, Checkbox, Drawer, Field, Segmented, Select, cx } from '../components/ui';
-import { FlowStatusBadge, ProvenanceBadge, RuleBadge, ZoneBadge } from '../components/domain';
+import { DataTags, FlowStatusBadge, ProvenanceBadge, RuleBadge, ZoneBadge } from '../components/domain';
 import { label, num, plural, val } from '../lib/format';
 import { useDeviceResult, useExplanation, useStaleClass } from '../state/hooks';
 import { openDevice, useRoute } from '../state/route';
@@ -75,6 +75,12 @@ function Why({ id }: { id: string }) {
             Przez wyjątki do NAS dociera tu {n} {plural(n, 'słabe urządzenie', 'słabe urządzenia', 'słabych urządzeń')}: {x.weak_with_core_reach.map(label).join(', ')}.
           </p>
         )}
+        {x.rejected_to_core.length > 0 && (
+          <p className="mt-3">
+            Odrzucone przepływy do NAS (reguła F4): {x.rejected_to_core.map(label).join(', ')} – te urządzenia tracą funkcję,
+            żeby słabe urządzenia z ich stref nie miały drogi do Rdzenia.
+          </p>
+        )}
       </div>
     );
   }
@@ -86,10 +92,26 @@ function RuleStep({ x }: { x: DeviceExplanation }) {
     <Step n={1} title="Reguła przydziału" value={<RuleBadge rule={x.rule} />}>
       <p className="font-medium">{x.rule_label}</p>
       <p className="mt-1">{x.reason}.</p>
-      {x.weakest && (
+      {x.blocked_rule.length > 0 && (
+        <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[13px]">
+          {x.blocked_rule.map(b => <li key={b}>{b}</li>)}
+        </ul>
+      )}
+      {x.weakest && x.rule === 'R3' && (
+        <p className="mt-3 text-[13px] text-muted">
+          Hub sam spełnia wymagania obowiązkowe, ale nie spełnia ich urządzenie {label(x.weakest)} z jego sieci Zigbee – hub
+          dziedziczy blokadę najsłabszego ogniwa. Wymiana tego urządzenia zmieni strefę całej sieci Zigbee.
+        </p>
+      )}
+      {x.weakest && x.rule !== 'R3' && (
         <p className="mt-3 text-[13px] text-muted">
           Hub jest oceniany jak najsłabsze ogniwo swojej sieci Zigbee: własne Z = {num(x.Z, 2)}, ale decyduje Z = {num(x.Z_used, 2)}
           urządzenia {label(x.weakest)}. Wymiana albo aktualizacja tego urządzenia zmieni strefę całej sieci Zigbee.
+        </p>
+      )}
+      {x.intended && (
+        <p className="mt-3 text-[13px] text-muted">
+          Reguły wskazały strefę {x.intended}, ale router nie ma dla niej sieci IoT – R7 wybrała najbliższą dostępną ({x.zone}).
         </p>
       )}
       {x.near_gate && (
@@ -104,7 +126,8 @@ function TrustStep({ x }: { x: DeviceExplanation }) {
     <Step n={2} title="Ocena bezpieczeństwa Z" value={<>{num(x.Z, 2)} <span className="text-[12.5px] font-normal text-muted">/ 10</span></>}>
       <p className="mb-3 text-muted">
         Średnia ważona punktów 6 kryteriów (ETSI EN 303 645). Wartość „nieznane” liczy się jako najgorszy poziom skali.
-        {x.weak ? <> Z jest poniżej progu {val(x.s1_gate)} – urządzenie uznajemy za <b className="text-bad">słabe</b> (prawdopodobny punkt wejścia).</> : null}
+        {x.weak && x.Z < x.s1_gate ? <> Z jest poniżej progu {val(x.s1_gate)} – urządzenie uznajemy za <b className="text-bad">słabe</b> (prawdopodobny punkt wejścia).</> : null}
+        {x.blocked.length > 0 ? <> Poziomy oznaczone „blokada” nie spełniają wymagania obowiązkowego normy – urządzenie jest <b className="text-bad">słabe</b> niezależnie od Z (reguła R3).</> : null}
       </p>
       <ul className="divide-y divide-line rounded-lg border border-line">
         {x.criteria.map(c => (
@@ -113,7 +136,10 @@ function TrustStep({ x }: { x: DeviceExplanation }) {
               <summary className="flex cursor-pointer list-none items-start gap-3 px-3 py-2.5 hover:bg-surface-2">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] text-muted">{c.criterion}</span>
-                  <span className="block font-medium">{c.effective}</span>
+                  <span className="block font-medium">
+                    {c.effective}
+                    {c.violates && <> <Badge tone="bad" title={`Wymaganie obowiązkowe EN 303 645 ${c.violates} niespełnione`}>blokada {c.violates}</Badge></>}
+                  </span>
                   {c.effective !== c.value && <span className="block text-[12px] text-muted">archetyp: {c.value}</span>}
                 </span>
                 <span className="flex flex-col items-end gap-1">
@@ -152,6 +178,7 @@ function PathsStep({ x }: { x: DeviceExplanation }) {
         <p className="mb-2">
           Jako słabe urządzenie osiąga cenne cele: {x.targets.length ? x.targets.map(label).join(', ') : 'żadnego'}
           {x.core_reach && <>, a także <b className="text-bad">Rdzeń</b> (przez wyjątek do NAS w swojej strefie)</>}.
+          {!x.core_reach && x.core_reach_flat && <span className="text-muted"> W płaskiej sieci osiągałoby też Rdzeń.</span>}
         </p>
       )}
       {!x.valuable && !x.weak && <p className="text-muted">Urządzenie nie jest ani słabe, ani cennym celem – nie tworzy ścieżek ataku.</p>}
@@ -159,18 +186,45 @@ function PathsStep({ x }: { x: DeviceExplanation }) {
   );
 }
 
+const PROFILE_TEXT: [keyof DeviceExplanation['profile'], string][] = [
+  ['internet', 'do chmury producenta'],
+  ['from_core', 'z Rdzenia (sterowanie, casting, VPN)'],
+  ['to_core', 'do NAS w Rdzeniu'],
+];
+
 function FlowsStep({ x }: { x: DeviceExplanation }) {
+  const kinds = PROFILE_TEXT.filter(([k]) => x.profile[k]).map(([, t]) => t);
   return (
-    <Step n={4} title="Przepływy urządzenia">
+    <Step n={4} title="Przepływy danych" value={<span className="font-mono text-[13px]">{x.profile.code}</span>}>
+      {!x.zigbee && (
+        <p className="mb-3 text-muted">
+          Profil przepływów: {kinds.length ? kinds.join(', ') : 'brak przepływów poza aktualizacjami'}.
+          Od przepływu do chmury zależy reguła przydziału; każdy przepływ dostaje potem status w strefie urządzenia (F1–F7).
+        </p>
+      )}
       {x.flows.length === 0 ? <p className="text-muted">brak</p> : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-line rounded-lg border border-line">
           {x.flows.map((f, i) => (
-            <li key={i} className="flex flex-wrap items-center justify-between gap-2">
-              <span>{f.label} <span className="text-[12px] text-muted">({f.port})</span></span>
-              <FlowStatusBadge status={f.status} full />
+            <li key={i} className="px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{f.label} <span className="text-[12px] text-muted">({f.port})</span></span>
+                <span className="inline-flex items-center gap-1.5"><RuleBadge rule={f.rule} /><FlowStatusBadge status={f.status} /></span>
+              </div>
+              <p className="mt-1 text-[12.5px] text-muted">{f.reason}</p>
+              {f.data.length > 0 && <div className="mt-1.5"><DataTags keys={f.data.map(d => d.key)} /></div>}
             </li>
           ))}
         </ul>
+      )}
+      {x.sensitive_out && (
+        <div className="mt-3">
+          <Alert tone={x.sensitive_out.weak_channel ? 'warn' : 'info'} title="Dane wrażliwe opuszczają dom">
+            Do chmury producenta trafiają: {x.sensitive_out.data.map(d => d.label).join(', ')}. Szyfrowanie: {x.sensitive_out.enc ?? '–'}.
+            {x.sensitive_out.weak_channel
+              ? ' Kanał jest słabiej chroniony niż najlepszy poziom skali – segmentacja tych danych nie chroni.'
+              : ' Segmentacja nie blokuje tego przepływu – chroni go szyfrowanie.'}
+          </Alert>
+        </div>
       )}
     </Step>
   );

@@ -21,7 +21,7 @@ ani CORS – nie wystawiać go poza komputer bez dodatkowej warstwy.
 | Metoda i ścieżka | Opis | Odpowiednik w CLI |
 |---|---|---|
 | `GET /api/health` | stan usługi | – |
-| `GET /api/rubric` | kryteria oceny Z (z poziomami, wagami i źródłami), funkcje K, progi, reguły R0–R4, strefy, sieci | – |
+| `GET /api/rubric` | kryteria oceny Z (z poziomami, wagami i źródłami), funkcje K z kategorią danych, kategorie danych, progi, reguły R0–R7 i F1–F7, strefy, sieci | – |
 | `GET /api/archetypes` | archetypy z atrybutami i proweniencją | – |
 | `GET /api/scenarios` | lista scenariuszy wbudowanych (`scenarios/*.yaml`) | – |
 | `GET /api/scenarios/{id}` | definicja scenariusza po rozwinięciu `extends` (format żądania) + ostrzeżenia | – |
@@ -29,9 +29,11 @@ ani CORS – nie wystawiać go poza komputer bez dodatkowej warstwy.
 | `POST /api/analyze?format=json\|md\|nft` | analiza dowolnej konfiguracji | `--format` |
 | `POST /api/explain/{urządzenie}` | uzasadnienie oceny, strefy i ścieżek ataku jednego urządzenia (`Analysis.explain`) | – |
 
-`format=json` zwraca strukturę `engine.to_dict`: `summary` (ścieżki ataku przed i po, wyjątki), `devices` (strefa,
-reguła, uzasadnienie, Z, K, słabe / cenny cel / blisko progu), `exceptions`, `paths` (`flat`, `segmented`),
-`recommendations`, `warnings`. Pozostałe formaty zwracają tekst identyczny z CLI (`text/markdown`, `text/plain`).
+`format=json` zwraca strukturę `engine.to_dict`: `summary` (ścieżki ataku przed i po, wyjątki, odrzucone przepływy,
+dane wrażliwe wychodzące z domu), `devices` (strefa, reguła, uzasadnienie, Z, K, słabe / cenny cel / blisko progu,
+profil przepływów, przepływy ze statusem, regułą F1–F7, powodem i kategoriami danych), `exceptions` i `rejected`
+(przepływy poza polityką: przyznane wyjątki i odrzucone), `data_out` (dane wrażliwe do chmury z poziomem szyfrowania),
+`paths` (`flat`, `segmented`), `recommendations`, `warnings`. Pozostałe formaty zwracają tekst identyczny z CLI (`text/markdown`, `text/plain`).
 
 ### Treść żądania analizy
 

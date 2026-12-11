@@ -1,4 +1,4 @@
-"""Scenariusze wbudowane: każdy profilowany pod jeden problem (docs/model.md §7).
+"""Scenariusze wbudowane: każdy profilowany pod jeden problem (docs/model.md §8).
 
 dom_rodzinny – NAS jako droga do Rdzenia i dostęp zdalny (scenariusz referencyjny), kawalerka – jedna sieć IoT,
 mieszkanie_zigbee – hub i najsłabsze ogniwo.
@@ -63,19 +63,31 @@ def test_family_home_reference_zones(ref):
 def test_family_home_same_camera_class_vpn_vs_cloud(ref):
     an = analyze(ref)
     vpn, cloud = an.devices["kamera_wejscie"].assignment, an.devices["kamera_ogrod"].assignment
-    assert (vpn.zone, vpn.rule) == ("S2", "R2") and (cloud.zone, cloud.rule) == ("S1", "R3")
+    assert (vpn.zone, vpn.rule) == ("S2", "R5") and (cloud.zone, cloud.rule) == ("S1", "R6")
 
 
-def test_family_home_nas_exception_opens_core(ref):
+def test_family_home_nas_flows(ref):
     an = analyze(ref)
-    nas_users = {x.device for x in an.exceptions if x.flow.type == "nas"}
-    assert nas_users == {"kamera_wejscie", "kamera_ogrod", "tv"}
-    # TV w S3 z wyjątkiem do NAS: wszystkie słabe urządzenia S3 mają drogę do Rdzenia – jak w płaskiej sieci.
-    assert an.summary()["core_reach"] == an.summary()["core_reach_flat"] == 6
-    assert len(an.recommendations) == 1 and "„tv”" in an.recommendations[0]
-    # Zmiana konfiguracji (nie przydziału) usuwa drogę do Rdzenia.
+    # F4: kamery (Z ≥ próg) w strefach bez słabych urządzeń dostają wyjątek do NAS.
+    granted = {x.device: x.rule for x in an.exceptions if x.flow.type == "nas"}
+    assert granted == {"kamera_wejscie": "F4", "kamera_ogrod": "F4"}
+    # F2: słaba TV w S3 – odtwarzanie z NAS odrzucone, ceną jest utrata funkcji zamiast drogi do Rdzenia.
+    assert [(x.device, x.flow.label, x.rule) for x in an.rejected] == [("tv", "odtwarzanie z NAS", "F2")]
+    S = an.summary()
+    assert (S["core_reach_flat"], S["core_reach"], S["rejected"]) == (6, 0, 1)
+    assert any("„tv”" in r and "odrzucony" in r for r in an.recommendations)
     no_tv_nas = replace(ref, devices=tuple(replace(d, nas=False) if d.id == "tv" else d for d in ref.devices))
-    assert analyze(no_tv_nas).summary()["core_reach"] == 0
+    assert analyze(no_tv_nas).summary()["rejected"] == 0
+
+
+def test_family_home_sensitive_data_out(ref):
+    an = analyze(ref)
+    out = {x.device: x for x in an.data_out}
+    assert set(out) == {"kamera_ogrod", "niania", "zamek", "tv", "glosnik"}
+    assert out["niania"].categories == ("obraz", "dzwiek") and out["niania"].weak_channel
+    assert out["zamek"].categories == ("dostep",) and not out["zamek"].weak_channel
+    assert "kamera_wejscie" not in out          # VPN zamiast chmury – obraz nie opuszcza domu
+    assert any("„niania”" in r and "dane wrażliwe" in r for r in an.recommendations)
 
 
 def test_family_home_paths_reduced(ref):
@@ -109,12 +121,17 @@ def test_zigbee_weak_sensor_pulls_hub_to_quarantine():
     scn = load("mieszkanie_zigbee.yaml")
     an = analyze(scn)
     hub = an.devices["hub"].assignment
-    assert (hub.zone, hub.rule, hub.weakest) == ("S3", "R4", "czujnik_kuchnia_stary")
+    # R3: zmierzony czujnik nie ma aktualizacji (5.3-2, proweniencja tested) – blokada przechodzi na hub.
+    assert (hub.zone, hub.rule, hub.weakest) == ("S3", "R3", "czujnik_kuchnia_stary") and "5.3-2" in hub.reason
     assert an.devices["hub"].Z >= scn.rubric.s1_gate.value       # sam hub spełnia próg
+    assert not an.devices["hub"].blocked                         # i wymagania obowiązkowe
     zigbee = [r for r in an.devices.values() if r.zigbee]
     assert len(zigbee) == 10 and all(r.zone == "S3" for r in zigbee)
     # Aplikacja lokalna huba w kwarantannie wymaga wyjątku z Rdzenia.
     assert any(x.device == "hub" and x.flow.type == "cli" for x in an.exceptions)
+    # Hub wysyła do chmury zdarzenia swoich czujników Zigbee – obecność domowników opuszcza dom.
+    hub_out = next(x for x in an.data_out if x.device == "hub")
+    assert "obecnosc" in hub_out.categories
 
 
 def test_zigbee_without_weak_sensor_hub_goes_to_s1():

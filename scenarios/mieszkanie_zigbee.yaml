@@ -1,9 +1,9 @@
 # Mieszkanie z rozbudowaną siecią Zigbee – hub jako punkt koncentracji (dwie sieci IoT: S1 i S3, bez S2).
 #
 # Problem: hub i jego urządzenia Zigbee tworzą jedną strefę (Zigbee dziedziczy strefę huba). Hub ma dostęp zdalny
-# przez chmurę, więc o jego strefie decyduje Z – liczone jako najsłabsze ogniwo: min(Z huba, Z jego urządzeń Zigbee).
-# Jeden czujnik starszej generacji ma ocenę poniżej progu S1, więc hub z całą siecią Zigbee trafia do kwarantanny S3,
-# gdzie aplikacja lokalna huba wymaga wyjątku z Rdzenia.
+# przez chmurę, a jego ocena to najsłabsze ogniwo sieci Zigbee: hub dziedziczy blokady swoich urządzeń (R3), a jego Z
+# = min(Z huba, Z jego urządzeń Zigbee) (R4). Jeden czujnik starszej generacji nie ma aktualizacji (5.3-2), więc hub
+# z całą siecią Zigbee trafia do kwarantanny S3 (R3), gdzie aplikacja lokalna huba wymaga wyjątku z Rdzenia (F7).
 #
 # UWAGA: `overrides` czujnika starszej generacji to HIPOTETYCZNY wynik pomiaru (brak aktualizacji OTA i kontaktu
 # do zgłaszania podatności), wpisany, by pokazać regułę najsłabszego ogniwa. Nie są to dane z rzeczywistych testów.

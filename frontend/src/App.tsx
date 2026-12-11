@@ -135,7 +135,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   let status: ReactNode;
   if (busy) status = <><Spinner />Przeliczanie…</>;
   else if (errors) status = <span className="font-medium text-bad">Konfiguracja odrzucona – wynik nieaktualny</span>;
-  else if (res) status = <span className="truncate">Wynik aktualny · przydział regułami R0–R4</span>;
+  else if (res) status = <span className="truncate">Wynik aktualny · przydział regułami R0–R7, przepływy F1–F7</span>;
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-bg/85 backdrop-blur">

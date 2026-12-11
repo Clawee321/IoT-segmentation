@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from .fmt import f0, f2, num
+from .flows import FLOW_RULES
 from .results import CORE, Analysis
 from .rules import RULES, nas_id
 
@@ -28,7 +29,7 @@ def to_markdown(an: Analysis) -> str:
         flag = " ⚠ blisko progu" if a.near_gate else ""
         rows.append(
             f"| {_cell(r.device.label)} | {scn.rooms[r.device.room]} | {_cell(r.arch.name)} | {f2(r.Z or 0)} | "
-            f"{num(r.K)} | {r.zone} | {a.rule} | {_cell(a.reason)}{flag} |"
+            f"{num(r.K)} | {r.profile.code} | {r.zone} | {a.rule} | {_cell(a.reason)}{flag} |"
         )
     zones = [
         f"- **{an.zone_label(z)}**: " + (", ".join(r.device.label for r in an.members(z)) or "pusta")
@@ -42,27 +43,46 @@ def to_markdown(an: Analysis) -> str:
     paths = [f"- {scn.device(t).label} ({an.devices[t].zone}) ← {', '.join(src)}" for t, src in by_target.items()]
     if an.paths.core_reach:
         paths.append("- **Rdzeń** ← " + ", ".join(scn.device(i).label for i in an.paths.core_reach))
-    ex = [f"- {_cell(scn.device(x.device).label)}: {_cell(x.flow.label)} ({x.direction}, {x.flow.port})"
+    ex = [f"- {_cell(scn.device(x.device).label)}: {_cell(x.flow.label)} ({x.direction}, {x.flow.port}) – {x.rule}"
           for x in an.exceptions]
+    rej = [f"- {_cell(scn.device(x.device).label)}: {_cell(x.flow.label)} ({x.direction}) – {x.rule}: {_cell(x.reason)}"
+           for x in an.rejected]
+    cats = rub.data_categories
+    out = [
+        f"| {_cell(scn.device(x.device).label)} | {x.zone} | {', '.join(cats[k].label for k in x.categories)} | "
+        f"{x.enc_label or '–'}{' ⚠' if x.weak_channel else ''} |"
+        for x in an.data_out
+    ]
     lines = [
         f"# Segmentacja domu IoT – {scn.name}", "",
         f"Sieci IoT na routerze: {scn.settings.iot_networks} ({', '.join(an.zones)}); próg Z dla S1: "
         f"{num(rub.s1_gate.value)}; cenny cel: K ≥ {num(rub.target_threshold.value)}.", "",
         "## Efekt segmentacji", "",
-        "Ścieżka ataku: słabe urządzenie IoT (Z < próg) → cenny cel w tej samej strefie albo Rdzeń.", "",
+        "Ścieżka ataku: słabe urządzenie IoT (Z < próg albo niespełnione wymaganie obowiązkowe) → cenny cel "
+        "w tej samej strefie albo Rdzeń.", "",
         "| Miara | Płaska sieć | Po segmentacji |",
         "|---|---:|---:|",
         f"| Ścieżki słabe urządzenie → cenny cel | {S['pairs_flat']} | {S['pairs']}{_pct(S['pairs_flat'], S['pairs'])} |",
         f"| Słabe urządzenia z drogą do Rdzenia | {S['core_reach_flat']} | {S['core_reach']} |",
-        f"| Wyjątki przepływów | – | {S['exceptions']} |", "",
+        f"| Wyjątki przepływów | – | {S['exceptions']} |",
+        f"| Przepływy odrzucone (utrata funkcji) | – | {S['rejected']} |",
+        f"| Przepływy warunkowe (dane wrażliwe, słabe szyfrowanie) | – | {S['conditional']} |",
+        f"| Urządzenia z niespełnionym wymaganiem obowiązkowym | {S['blocked_devices']} | – |", "",
         "## Strefy", "", *zones, "",
         "## Urządzenia", "",
-        "| Urządzenie | Pomieszczenie | Archetyp | Z | K | Strefa | Reguła | Uzasadnienie |",
-        "|---|---|---|---:|---:|---|---|---|",
+        "| Urządzenie | Pomieszczenie | Archetyp | Z | K | Przepływy | Strefa | Reguła | Uzasadnienie |",
+        "|---|---|---|---:|---:|---|---|---|---|",
         *rows, "",
-        "Reguły: " + "; ".join(f"{k} – {v}" for k, v in RULES.items()) + ".", "",
+        "Przepływy: I – do chmury producenta, L – z Rdzenia, N – do NAS w Rdzeniu.", "",
+        "Reguły przydziału: " + "; ".join(f"{k} – {v}" for k, v in RULES.items()) + ".", "",
         "## Ścieżki ataku po segmentacji", "", *(paths or ["Brak."]), "",
         "## Wyjątki przepływów", "", *(ex or ["Brak."]), "",
+        "## Przepływy odrzucone (utrata funkcji)", "", *(rej or ["Brak."]), "",
+        "Reguły przepływów: " + "; ".join(f"{k} – {v}" for k, v in FLOW_RULES.items()) + ".", "",
+        "## Dane wrażliwe wychodzące z domu", "",
+        "Przepływy do chmury producenta niosące dane wrażliwe; segmentacja ich nie blokuje – chroni je tylko "
+        "szyfrowanie (kryterium „enc”; ⚠ – słabsze niż najlepszy poziom skali, przepływ warunkowy F5).", "",
+        *(["| Urządzenie | Strefa | Dane | Szyfrowanie |", "|---|---|---|---|", *out] if out else ["Brak."]), "",
     ]
     if an.recommendations:
         lines += ["## Rekomendacje", "", *(f"- {r}" for r in an.recommendations), ""]
@@ -78,7 +98,10 @@ def to_markdown(an: Analysis) -> str:
 
 
 def to_nftables(an: Analysis) -> str:
-    """Szkic reguł nftables wygenerowany z modelu – do przeglądu, nie był testowany na routerze."""
+    """Szkic reguł nftables wygenerowany z modelu – do przeglądu, nie był testowany na routerze.
+
+    Reguły accept powstają tylko dla przyznanych wyjątków; przepływy odrzucone (F4) blokuje polityka „drop”.
+    """
     scn = an.scenario
     zones = scn.rubric.zones
     zs = an.zones
@@ -129,7 +152,10 @@ def to_nftables(an: Analysis) -> str:
             L.append(f'    iifname {v(z)} oifname "wan" ip daddr @cloud_allow accept')
         if zones[z].allows.get("upd"):
             L.append(f'    iifname {v(z)} oifname "wan" ip daddr @update_allow accept')
-    L += ["  }", "}", "# mDNS między VLAN-ami wymaga reflektora (np. avahi) tylko dla przepływów „casting/wykrywanie”."]
+    L += ["  }", "}"]
+    L += [f"# odrzucony ({x.rule}): {cm(scn.device(x.device).label + ': ' + x.flow.label)} – blokuje polityka drop"
+          for x in an.rejected]
+    L += ["# mDNS między VLAN-ami wymaga reflektora (np. avahi) tylko dla przepływów „casting/wykrywanie”."]
     return "\n".join(L)
 
 
@@ -143,10 +169,18 @@ def to_dict(an: Analysis) -> dict[str, Any]:
             "id": r.id, "archetype": r.device.archetype, "room": r.device.room,
             "zone": r.zone, "rule": a.rule, "reason": a.reason,
             "core": r.core, "zigbee": r.zigbee, "Z": r.Z, "K": r.K,
-            "weak": r.weak, "valuable": r.valuable, "near_gate": a.near_gate,
-            "flows": [{"type": f.type, "label": f.label, "port": f.port} for f in r.flows],
+            "weak": r.weak, "valuable": r.valuable, "near_gate": a.near_gate, "intended": a.intended,
+            "blocked": [v.text(scn) for v in r.blocked],
+            "profile": r.profile.code,
+            "flows": [{"type": x.flow.type, "label": x.flow.label, "port": x.flow.port, "data": list(x.flow.data),
+                       "status": x.status, "rule": x.rule, "reason": x.reason} for x in r.decisions],
             "exceptions": [f.label for f in r.exceptions],
+            "rejected": [f.label for f in r.rejected],
         })
+
+    def entry(x) -> dict[str, Any]:
+        return {"device": x.device, "flow": x.flow.label, "type": x.flow.type, "zone": x.zone,
+                "direction": x.direction, "port": x.flow.port, "rule": x.rule, "reason": x.reason}
 
     def paths(p) -> dict[str, Any]:
         return {"pairs": [list(x) for x in p.pairs], "core_reach": list(p.core_reach)}
@@ -157,10 +191,12 @@ def to_dict(an: Analysis) -> dict[str, Any]:
         "zones": list(an.zones),
         "summary": an.summary(),
         "devices": devices,
-        "exceptions": [
-            {"device": x.device, "flow": x.flow.label, "type": x.flow.type, "zone": x.zone,
-             "direction": x.direction, "port": x.flow.port}
-            for x in an.exceptions
+        "exceptions": [entry(x) for x in an.exceptions],
+        "rejected": [entry(x) for x in an.rejected],
+        "data_out": [
+            {"device": x.device, "zone": x.zone, "flow": x.flow.label, "data": list(x.categories),
+             "enc": x.enc_label, "weak_channel": x.weak_channel}
+            for x in an.data_out
         ],
         "paths": {"flat": paths(an.flat_paths), "segmented": paths(an.paths)},
         "recommendations": list(an.recommendations),

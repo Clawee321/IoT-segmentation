@@ -65,6 +65,7 @@ class ScaleLevel:
     label: str
     source: str
     note: str | None = None  # odniesienie poziomu do wymagań źródła (np. provisions EN 303 645)
+    violates: str | None = None  # niespełnione wymaganie obowiązkowe (M) EN 303 645 – reguła R3 (blokada)
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,15 @@ class Capability:
     points: float
     label: str
     source: str
+    data: str | None = None   # kategoria danych niesionych przez przepływy urządzenia z tą funkcją
+
+
+@dataclass(frozen=True)
+class DataCategory:
+    key: str
+    label: str
+    sensitive: bool           # dane osobowe (EN 303 645 §5.8) – raport pokazuje ich wypływ do chmury
+    source: str
 
 
 @dataclass(frozen=True)
@@ -104,6 +114,7 @@ class ZonePolicy:
 class Rubric:
     criteria: dict[str, Criterion]
     capabilities: dict[str, Capability]
+    data_categories: dict[str, DataCategory]
     s1_gate: Sourced
     target_threshold: Sourced
     near_gate_margin: Sourced
@@ -278,7 +289,10 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
                 label=str(lv.get("label", lk)),
                 source=ctx.source(lv, f"{where}.scale.{lk}"),
                 note=lv.get("note"),
+                violates=lv.get("violates"),
             )
+            if lv.get("violates") is not None and not (isinstance(lv["violates"], str) and lv["violates"].strip()):
+                ctx.errors.append(f"{where}.scale.{lk}.violates: oczekiwano numeru provision (tekst)")
         if not levels:
             ctx.errors.append(f"{where}: pusta skala")
         criteria[str(key)] = Criterion(
@@ -294,15 +308,29 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
     elif sum(c.weight.value for c in criteria.values()) <= 0:
         ctx.errors.append("rubryka: suma wag kryteriów musi być dodatnia")
 
+    data_categories: dict[str, DataCategory] = {}
+    for key, dc in ctx.mapping(raw.get("data_categories") or {}, "data_categories").items():
+        where = f"kategoria danych {key}"
+        dc = ctx.mapping(dc, where)
+        sensitive = dc.get("sensitive", False)
+        if not isinstance(sensitive, bool):
+            ctx.errors.append(f"{where}.sensitive: oczekiwano true/false")
+            sensitive = False
+        data_categories[str(key)] = DataCategory(str(key), str(dc.get("label", key)), sensitive, ctx.source(dc, where))
+
     capabilities: dict[str, Capability] = {}
     for key, cap in ctx.mapping(raw.get("capabilities"), "capabilities").items():
         where = f"funkcja {key}"
         cap = ctx.mapping(cap, where)
+        data = cap.get("data")
+        if data is not None and data not in data_categories:
+            ctx.errors.append(f"{where}.data: nieznana kategoria danych „{data}” (brak w data_categories)")
         capabilities[str(key)] = Capability(
             key=str(key),
             points=ctx.number(cap.get("points"), f"{where}.points", 0, 10),
             label=str(cap.get("label", key)),
             source=ctx.source(cap, where),
+            data=None if data is None else str(data),
         )
 
     zones: dict[str, ZonePolicy] = {}
@@ -350,6 +378,7 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
     return Rubric(
         criteria=criteria,
         capabilities=capabilities,
+        data_categories=data_categories,
         s1_gate=ctx.sourced(raw.get("s1_gate"), "s1_gate", 0, 10),
         target_threshold=ctx.sourced(raw.get("target_threshold"), "target_threshold", 0, 10),
         near_gate_margin=ctx.sourced(raw.get("near_gate_margin"), "near_gate_margin", 0, 10),

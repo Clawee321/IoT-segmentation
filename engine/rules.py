@@ -1,16 +1,24 @@
 """Przydział stref regułami decyzyjnymi i ścieżki ataku (miara efektu segmentacji).
 
-Reguły (pierwsza pasująca wygrywa; opis: docs/model.md §3):
-  R0  zasób domowników (core)                     → C  Rdzeń
-  R1  urządzenie Zigbee                           → strefa huba (brak adresu IP)
-  R2  nie potrzebuje chmury (hybrid + vpn/none)   → S2 lokalne
-  R3  potrzebuje chmury i Z ≥ próg                → S1 zaufane
-  R4  potrzebuje chmury i Z < próg                → S3 kwarantanna
-Hub: Z w R3/R4 = min(Z huba, Z jego urządzeń Zigbee) – najsłabsze ogniwo.
-Strefa niedostępna przy danej liczbie sieci IoT: Z ≥ próg → S1, w przeciwnym razie S3.
+Algorytm (docs/model.md §2–§6):
+  1. klasyfikacja – urządzenie słabe: Z < próg albo niespełnione wymaganie obowiązkowe (blokada, `violates`);
+  2. przydział – reguły R0–R7, pierwsza pasująca wygrywa; wejściem są ocena i profil przepływów (engine/flows.py):
+       R0  zasób domowników (core)                         → C  Rdzeń
+       R1  Zigbee, w domu jest hub                         → strefa huba (brak adresu IP)
+       R2  Zigbee bez huba                                 → X  izolowane radiowo
+       R3  blokada (hub: także w jego sieci Zigbee)        → S3 kwarantanna
+       R4  Z < próg (hub: najsłabsze ogniwo)               → S3 kwarantanna
+       R5  brak przepływu do chmury producenta             → S2 lokalne
+       R6  przepływ do chmury                              → S1 zaufane
+       R7  strefy z R5/R6 nie ma przy danej liczbie sieci  → najbliższa dostępna: S2 → S1 → S3
+     Najpierw izolujemy słabe urządzenia (R3, R4), potem urządzenia godne zaufania rozdzielamy według potrzeby
+     internetu (R5, R6) – zasada najmniejszych uprawnień. Słabe urządzenie trafia więc zawsze do S3.
+  3. przepływy – reguły F1–F7 (engine/flows.py).
 
-Ścieżka ataku (docs/model.md §5): atakujący przejmuje słabe urządzenie IoT (Z < próg) i osiąga urządzenia
-w tej samej strefie oraz Rdzeń, jeśli ktoś w strefie ma wyjątek do NAS. W płaskiej sieci osiąga wszystko.
+Ścieżka ataku (docs/model.md §6): atakujący przejmuje słabe urządzenie IoT i osiąga urządzenia w tej samej strefie
+oraz Rdzeń, jeśli ktoś w strefie ma przyznany wyjątek do NAS. W płaskiej sieci osiąga wszystko. Reguły F2–F4
+przyznają wyjątek do NAS tylko w strefie bez słabych urządzeń, więc po segmentacji słabe urządzenie nie ma drogi
+do Rdzenia – ceną są odrzucone przepływy (utrata funkcji).
 """
 
 from __future__ import annotations
@@ -18,9 +26,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping
 
+from .flows import FlowProfile
 from .fmt import f2, num
 from .schema import Scenario
-from .scoring import needs_cloud
+from .scoring import Violation
 
 CORE = "C"
 FLAT = "F"        # płaska sieć (punkt odniesienia)
@@ -28,22 +37,32 @@ NO_HUB = "X"      # urządzenie Zigbee bez huba – izolowane radiowo
 
 RULES = {
     "R0": "zasób domowników → Rdzeń",
-    "R1": "Zigbee → strefa huba",
-    "R2": "nie potrzebuje chmury → S2 lokalne",
-    "R3": "potrzebuje chmury, Z ≥ próg → S1 zaufane",
-    "R4": "potrzebuje chmury, Z < próg → S3 kwarantanna",
+    "R1": "Zigbee, w domu jest hub → strefa huba",
+    "R2": "Zigbee bez huba → izolowane radiowo",
+    "R3": "wymaganie obowiązkowe niespełnione → S3 kwarantanna",
+    "R4": "Z < próg → S3 kwarantanna",
+    "R5": "brak przepływu do chmury → S2 lokalne",
+    "R6": "przepływ do chmury → S1 zaufane",
+    "R7": "strefy z R5/R6 brak przy tej liczbie sieci → najbliższa dostępna",
 }
+
+FALLBACK = {"S2": ("S1", "S3"), "S1": ("S3",)}   # kolejność stref zapasowych reguły R7
 
 
 @dataclass(frozen=True)
 class Assignment:
     zone: str
-    rule: str                     # R0–R4
-    reason: str                   # jedno zdanie do raportu i GUI
-    z_used: float | None = None   # Z, które zdecydowało (dla huba: najsłabsze ogniwo)
-    weakest: str | None = None    # hub: urządzenie Zigbee, które obniżyło Z
-    fallback: bool = False        # strefa z reguły niedostępna przy danej liczbie sieci
-    near_gate: bool = False       # o strefie zdecydowało Z bliskie progu
+    rule: str                        # R0–R7
+    reason: str                      # jedno zdanie do raportu i GUI
+    z_used: float | None = None      # Z, które zdecydowało (dla huba: najsłabsze ogniwo)
+    weakest: str | None = None       # hub: urządzenie Zigbee, które zdecydowało o strefie (R3/R4)
+    intended: str | None = None      # R7: strefa wskazana przez R5/R6, niedostępna przy danej liczbie sieci
+    near_gate: bool = False          # o strefie zdecydowało Z bliskie progu
+    blocked: tuple[str, ...] = ()    # R3: niespełnione wymagania obowiązkowe (opis)
+
+    @property
+    def fallback(self) -> bool:
+        return self.intended is not None
 
 
 def hub_id(scn: Scenario) -> str | None:
@@ -56,8 +75,16 @@ def nas_id(scn: Scenario) -> str | None:
     return next((d.id for d in scn.devices if scn.arch(d).core and "data" in scn.arch(d).capabilities), None)
 
 
-def assign(scn: Scenario, Z: Mapping[str, float]) -> dict[str, Assignment]:
-    """Strefa każdego urządzenia scenariusza z regułą i uzasadnieniem."""
+def _name(i: str) -> str:
+    return i.replace("_", " ")
+
+
+def assign(scn: Scenario, Z: Mapping[str, float], profiles: Mapping[str, FlowProfile],
+           blocks: Mapping[str, tuple[Violation, ...]]) -> dict[str, Assignment]:
+    """Strefa każdego urządzenia scenariusza z regułą i uzasadnieniem.
+
+    `profiles` – profile przepływów, `blocks` – niespełnione wymagania obowiązkowe urządzeń IoT.
+    """
     rub = scn.rubric
     gate, margin = rub.s1_gate.value, rub.near_gate_margin.value
     avail = scn.available_zones
@@ -73,39 +100,56 @@ def assign(scn: Scenario, Z: Mapping[str, float]) -> dict[str, Assignment]:
             continue
         if a.is_zigbee:
             continue
+        is_hub = d.id == hub and bool(zigbee)
         z, weakest = Z[d.id], None
-        if d.id == hub and zigbee:
+        if is_hub:
             low = min(zigbee, key=lambda i: Z[i])
             if Z[low] < z:
                 z, weakest = Z[low], low
-        z_txt = f"Z = {f2(z)}" + (f" (najsłabsze ogniwo: {weakest.replace('_', ' ')})" if weakest else "")
-        if not needs_cloud(a, d):
-            zone, rule = "S2", "R2"
-            reason = "nie potrzebuje chmury (dostęp zdalny: " + ("VPN" if d.remote == "vpn" else "brak") + \
-                     ") – strefa bez internetu poza aktualizacjami"
-        elif z >= gate:
-            zone, rule = "S1", "R3"
-            reason = f"potrzebuje chmury, {z_txt} ≥ próg {num(gate)}"
-        else:
+        z_txt = f"Z = {f2(z)}" + (f" (najsłabsze ogniwo: {_name(weakest)})" if weakest else "")
+
+        # R3 – blokada: własna albo (hub) w sieci Zigbee
+        own = blocks.get(d.id, ())
+        zb_blocked = [i for i in zigbee if blocks.get(i)] if is_hub else []
+        if own or zb_blocked:
+            if own:
+                why = "; ".join(v.text(scn) for v in own)
+                reason = f"wymaganie obowiązkowe EN 303 645 niespełnione – {why}"
+                blocked, by = tuple(v.text(scn) for v in own), None
+            else:
+                by = zb_blocked[0]
+                why = "; ".join(v.text(scn) for v in blocks[by])
+                reason = (f"w sieci Zigbee huba {_name(by)} nie spełnia wymagania obowiązkowego EN 303 645 – {why}; "
+                          f"hub dziedziczy blokadę najsłabszego ogniwa")
+                blocked = tuple(v.text(scn) for v in blocks[by])
+            out[d.id] = Assignment("S3", "R3", reason + " – kwarantanna niezależnie od Z", z, by, blocked=blocked)
+            continue
+
+        if z < gate:
             zone, rule = "S3", "R4"
-            reason = f"potrzebuje chmury, {z_txt} < próg {num(gate)} – odcięte od sieci domowej"
-        fallback = zone not in avail
-        if fallback:
-            new = "S1" if z >= gate and "S1" in avail else "S3"
-            reason += f"; strefa {zone} niedostępna przy {n_nets} " + \
-                      ("sieci" if n_nets == 1 else "sieciach") + f" IoT → {new} ({z_txt} " + \
-                      ("≥" if z >= gate else "<") + f" próg {num(gate)})"
-            zone = new
-        decided_by_z = rule in ("R3", "R4") or fallback
-        out[d.id] = Assignment(zone, rule, reason, z, weakest, fallback,
-                               near_gate=decided_by_z and abs(z - gate) < margin)
+            reason = f"{z_txt} < próg {num(gate)} – słabe urządzenie, kwarantanna"
+        elif not profiles[d.id].internet:
+            zone, rule = "S2", "R5"
+            reason = (f"{z_txt} ≥ próg {num(gate)} i brak przepływu do chmury producenta (dostęp zdalny: "
+                      + ("VPN" if d.remote == "vpn" else "brak") + ") – strefa bez internetu poza aktualizacjami")
+        else:
+            zone, rule = "S1", "R6"
+            reason = f"{z_txt} ≥ próg {num(gate)} i przepływ do chmury producenta – strefa zaufana"
+        intended = None
+        if zone not in avail:
+            intended = zone
+            zone = next(z2 for z2 in FALLBACK[zone] if z2 in avail)
+            reason += (f"; strefy {intended} ({rule}) nie ma przy {n_nets} "
+                       + ("sieci" if n_nets == 1 else "sieciach") + f" IoT → najbliższa dostępna: {zone}")
+            rule = "R7"
+        out[d.id] = Assignment(zone, rule, reason, z, weakest, intended, near_gate=abs(z - gate) < margin)
 
     for i in zigbee:
         if hub is None:
-            out[i] = Assignment(NO_HUB, "R1", "Zigbee bez huba w scenariuszu – urządzenie izolowane radiowo")
+            out[i] = Assignment(NO_HUB, "R2", "Zigbee bez huba w scenariuszu – urządzenie izolowane radiowo")
         else:
             out[i] = Assignment(out[hub].zone, "R1",
-                                f"Zigbee bez adresu IP – ruch tylko przez hub ({hub.replace('_', ' ')}), dziedziczy jego strefę")
+                                f"Zigbee bez adresu IP – ruch tylko przez hub ({_name(hub)}), dziedziczy jego strefę")
     return out
 
 

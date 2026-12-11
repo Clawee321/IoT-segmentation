@@ -25,12 +25,20 @@ Studium przypadku: dom z 7 pomieszczeniami, 20 urządzeń (`scenarios/dom_rodzin
 
 ## Model (reguły decyzyjne, opis: `docs/model.md`)
 - Z = Σ wᵢ·pᵢ / Σ wᵢ (6 kryteriów EN 303 645, skala 0–10); K = max punktów funkcji urządzenia
-- Słabe urządzenie: Z < `s1_gate` (6); cenny cel: K ≥ `target_threshold` (7) – progi = ZAŁOŻENIE
-- Przydział regułami R0–R4 (pierwsza pasująca): R0 Rdzeń → C; R1 Zigbee → strefa huba; R2 nie potrzebuje chmury
-  (hybrid + vpn/none) → S2; R3 chmura i Z ≥ próg → S1; R4 chmura i Z < próg → S3.
-  Hub: Z = min(Z huba, Z jego Zigbee) – najsłabsze ogniwo. Brak strefy przy danej liczbie sieci: Z ≥ próg → S1, inaczej S3.
+- Słabe urządzenie: Z < `s1_gate` (6) albo blokada – poziom z `violates` (niespełnione provision obowiązkowe EN 303 645:
+  5.1-1, 5.2-1, 5.3-2, 5.5-1; `unknown` też blokuje); cenny cel: K ≥ `target_threshold` (7) – progi = ZAŁOŻENIE
+- Najpierw przepływy danych (`engine/flows.py`): cloud, upd, cli (z Rdzenia), nas (do Rdzenia), radio; każdy niesie
+  kategorie danych z funkcji (`data_categories` w rubryce; hub niesie też dane swoich Zigbee).
+- Przydział regułami R0–R7 (pierwsza pasująca): R0 Rdzeń → C; R1 Zigbee z hubem → strefa huba; R2 Zigbee bez huba → X;
+  R3 blokada → S3; R4 Z < próg → S3; R5 brak przepływu do chmury → S2; R6 przepływ do chmury → S1;
+  R7 strefy z R5/R6 brak przy tej liczbie sieci → najbliższa dostępna (S2 → S1 → S3). Słabe urządzenie IP zawsze w S3.
+  Hub: dziedziczy blokady swoich Zigbee, Z = min(Z huba, Z jego Zigbee) – najsłabsze ogniwo.
+- Reguły przepływów F1–F7: F1 radio; F2 do NAS ze słabego → odrzucony; F3 do NAS, w strefie słabe → odrzucony;
+  F4 inne do NAS → wyjątek; F5 do chmury z danymi wrażliwymi przy słabym „enc” → warunkowy; F6 w polityce → dozwolony;
+  F7 inne poza polityką → wyjątek dla urządzenia. Po segmentacji żadne słabe urządzenie nie ma drogi do Rdzenia.
 - Miara efektu: ścieżki ataku (słabe urządzenie → cenny cel w tej samej strefie; → Rdzeń przez wyjątek do NAS w strefie),
-  płaska sieć vs segmentacja. Rekomendacje dla wyjątków do NAS otwierających drogę do Rdzenia.
+  płaska sieć vs segmentacja, liczba odrzuconych przepływów. Raport prywatności: dane wrażliwe w przepływach do chmury
+  z poziomem „enc”. Rekomendacje: blokady, najsłabsze ogniwo huba, odrzucone przepływy, F5, cenne cele po R7.
 - Uproszczenie z 2026-12-11: usunięto R, E, I, J, λ, solver, poprawki P1–P5, tryb zgodności z prototypem
   i analizę wrażliwości (`--sweep`). Poprzedni model jest w tagu git `v1-pelny-model` – nie przywracać bez decyzji użytkownika.
 - API: FastAPI w `app/` – cienka warstwa nad silnikiem (bez logiki modelu), opis w `docs/api.md`.
@@ -44,7 +52,7 @@ Studium przypadku: dom z 7 pomieszczeniami, 20 urządzeń (`scenarios/dom_rodzin
 ## Struktura repozytorium (docelowa)
 - `engine/` – czysty silnik bez UI (schemat, punktacja, reguły i ścieżki ataku `rules.py`, przepływy, wynik, eksporty)
 - `data/rubric.yaml`, `data/archetypes.yaml` – wiedza frameworku (dane, nie kod)
-- `scenarios/` – 3 konfiguracje domów, każda profilowana pod jeden problem (`docs/model.md` §7): dom_rodzinny (referencyjny:
+- `scenarios/` – 3 konfiguracje domów, każda profilowana pod jeden problem (`docs/model.md` §8): dom_rodzinny (referencyjny:
   NAS jako droga do Rdzenia, VPN vs chmura), kawalerka (1 sieć IoT), mieszkanie_zigbee (najsłabsze ogniwo huba, `tested`)
 - `tests/` – testy jednostkowe i scenariuszowe
 - `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`, warstwa usług `service.py`) i zbudowany frontend `app/static/`

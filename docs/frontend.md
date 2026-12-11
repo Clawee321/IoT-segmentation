@@ -32,7 +32,7 @@ Zmiana **struktury odpowiedzi API** wymaga zmian we frontendzie – pilnuje tego
 - `frontend/src/api/types.ts` to kontrakt: każde pole wymagane (bez `?`) każdego interfejsu musi występować
   w prawdziwej odpowiedzi API, a każdy interfejs musi być sprawdzony w teście (nowy interfejs → nowa próbka w teście);
 - wszystkie wywołania API są w `frontend/src/api/client.ts`, a każda użyta ścieżka `/api/...` musi istnieć w API;
-- wartości wyliczeniowe (statusy przepływów, proweniencja, dostęp zdalny, reguły R0–R4) w `types.ts` muszą pokrywać
+- wartości wyliczeniowe (statusy przepływów, proweniencja, dostęp zdalny, reguły R0–R7 i F1–F7) w `types.ts` muszą pokrywać
   wartości z API;
 - zbudowany `index.html` odwołuje się do istniejących plików `/ui/assets/` i nie ładuje niczego z sieci (CDN).
 
@@ -51,13 +51,14 @@ Zmiana **struktury odpowiedzi API** wymaga zmian we frontendzie – pilnuje tego
 
 | Widok | Zawartość |
 |---|---|
-| **Wynik** | wniosek w jednym zdaniu; 4 wskaźniki (ścieżki do cennych celów i droga do Rdzenia: płaska sieć → segmentacja, wyjątki, urządzenia słabe / cenne); rekomendacje; kolumny stref z polityką ruchu i urządzeniami (kod reguły, „słabe”, „blisko progu”, uzasadnienie w podpowiedzi); opis reguł R0–R4; ścieżki ataku po segmentacji; wyjątki w zaporze; eksport raportu (md), reguł nftables (z podglądem) i wyniku (json); ostrzeżenia silnika |
+| **Wynik** | wniosek w jednym zdaniu; 4 wskaźniki (ścieżki do cennych celów i droga do Rdzenia: płaska sieć → segmentacja, wyjątki, odrzucone i warunkowe przepływy, urządzenia słabe (z blokadą) / cenne); rekomendacje; kolumny stref z polityką ruchu i urządzeniami (kod reguły, „słabe” albo „blokada”, „blisko progu”, uzasadnienie w podpowiedzi); opis klasyfikacji i reguł R0–R7 i F1–F7; ścieżki ataku po segmentacji; wyjątki i odrzucone przepływy (reguła, status, powód w podpowiedzi); dane wrażliwe wychodzące z domu (kategorie, szyfrowanie); eksport raportu (md), reguł nftables (z podglądem) i wyniku (json); ostrzeżenia silnika |
 | **Dom** | tabela urządzeń z szybką edycją (pomieszczenie, dostęp zdalny, NAS) i bieżącą strefą; dodawanie urządzenia; scenariusze wbudowane; nazwa i pomieszczenia; eksport i import pliku scenariusza |
 
 **Panel urządzenia** (kliknięcie urządzenia w dowolnym widoku):
-- *Dlaczego ta strefa* – 4 kroki: reguła przydziału z uzasadnieniem (najsłabsze ogniwo huba, blisko progu), ocena Z
+- *Dlaczego ta strefa* – 4 kroki: reguła przydziału z uzasadnieniem (blokady, najsłabsze ogniwo huba, R7, blisko progu), ocena Z
   (kryteria z poziomem, proweniencją, punktami i wagą; po rozwinięciu źródło), ścieżki ataku (kto osiąga urządzenie,
-  jeśli jest cennym celem; co osiąga, jeśli jest słabe), przepływy ze statusem;
+  jeśli jest cennym celem; co osiąga, jeśli jest słabe), przepływy danych (profil, każdy przepływ z regułą F1–F7,
+  statusem, powodem i kategoriami danych; ostrzeżenie, gdy dane wrażliwe wychodzą do chmury);
 - *Konfiguracja* – archetyp, pomieszczenie, dostęp zdalny, sterowanie lokalne, NAS, stan egzemplarza
   (nadpisania = proweniencja `tested`), usunięcie.
 

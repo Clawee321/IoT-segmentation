@@ -1,9 +1,10 @@
 /* Widok „Wynik”: efekt segmentacji (ścieżki ataku przed i po), strefy z uzasadnieniem przydziału,
- * rekomendacje, wyjątki przepływów i eksport. Wszystkie wartości pochodzą z odpowiedzi API. */
+ * rekomendacje, decyzje przepływów (wyjątki i odrzucone), dane wrażliwe wychodzące z domu i eksport.
+ * Wszystkie wartości pochodzą z odpowiedzi API. */
 import { useState } from 'react';
 import { ChevronRight, Download, FileCode2, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Alert, Badge, Button, Card, Empty, PageHeader, SectionTitle, Stat } from '../components/ui';
-import { PolicyList, RuleBadge, ZoneBadge, useZoneLabel, zoneClass } from '../components/domain';
+import { DataTags, FlowStatusBadge, PolicyList, RuleBadge, ZoneBadge, useZoneLabel, zoneClass } from '../components/domain';
 import { label, num, plural } from '../lib/format';
 import { useStaleClass, useZonesShown } from '../state/hooks';
 import { openDevice, useRoute } from '../state/route';
@@ -26,9 +27,11 @@ export function Result() {
           ? `Segmentacja usuwa ${S.pairs_flat - S.pairs} z ${S.pairs_flat} ścieżek ataku`
           : 'Segmentacja nie skraca ścieżek ataku między urządzeniami IoT'}
         lead={<>
-          Każde z {S.iot_devices} urządzeń IoT dostało strefę według prostych reguł: najpierw liczy się to, czy urządzenie
-          potrzebuje chmury, potem ocena bezpieczeństwa Z. Ścieżka ataku prowadzi od słabego urządzenia (Z poniżej progu)
-          do cennego celu w tej samej strefie albo do Rdzenia.
+          Każde z {S.iot_devices} urządzeń IoT przeszło trzy etapy. Klasyfikacja: urządzenie jest słabe, gdy ocena Z jest
+          poniżej progu albo nie spełnia wymagania obowiązkowego normy. Przydział (R0–R7): słabe urządzenia trafiają
+          do kwarantanny, pozostałe – do strefy zaufanej albo lokalnej zależnie od tego, czy wysyłają dane do chmury.
+          Przepływy (F1–F7): każdy dostaje status – dozwolony, warunkowy, wyjątek albo odrzucony. Ścieżka ataku
+          prowadzi od słabego urządzenia do cennego celu w tej samej strefie albo do Rdzenia.
         </>}
       />
 
@@ -38,12 +41,13 @@ export function Result() {
           help="Pary „słabe urządzenie → cenne urządzenie IoT (kamera, mikrofon, zamek, hub)” w tej samej strefie. W płaskiej sieci każde słabe urządzenie osiąga każdy cel." />
         <Stat label="Droga do Rdzenia" value={<>{S.core_reach} <span className="text-base font-normal text-muted">z {S.core_reach_flat}</span></>}
           detail={<>słabych urządzeń · płasko: {S.core_reach_flat}</>}
-          help="Słabe urządzenia, z których atakujący dotrze do komputerów i NAS domowników. Po segmentacji drogę otwiera tylko wyjątek do NAS w tej samej strefie." />
-        <Stat label="Wyjątki w zaporze" value={S.exceptions} detail="przepływy poza polityką strefy"
-          help="Przepływy potrzebne urządzeniom do działania, których polityka ich strefy nie przepuszcza – trzeba je dopisać do zapory jako wyjątki." />
+          help="Słabe urządzenia, z których atakujący dotrze do komputerów i NAS domowników. Po segmentacji przepływ do NAS dostaje tylko urządzenie ze strefy bez słabych urządzeń (F4) – pozostałe są odrzucane (F2, F3)." />
+        <Stat label="Wyjątki w zaporze" value={S.exceptions}
+          detail={<>odrzucone: {S.rejected}{S.rejected > 0 ? ' (utrata funkcji)' : ''} · warunkowe: {S.conditional}</>}
+          help="Wyjątki: przepływy poza polityką strefy dopisane do zapory dla jednego urządzenia. Odrzucone: przepływy do Rdzenia, które otworzyłyby słabym urządzeniom drogę do NAS – urządzenie traci tę funkcję. Warunkowe: dane wrażliwe wysyłane do chmury słabo szyfrowanym kanałem (F5)." />
         <Stat label="Urządzenia IoT" value={S.iot_devices}
-          detail={<>{S.weak_devices} {plural(S.weak_devices, 'słabe', 'słabe', 'słabych')} · {S.valuable_targets} {plural(S.valuable_targets, 'cenny cel', 'cenne cele', 'cennych celów')}</>}
-          help="Słabe: ocena Z poniżej progu S1 (prawdopodobny punkt wejścia). Cenny cel: K (konsekwencje przejęcia) co najmniej próg celu." />
+          detail={<>{S.weak_devices} {plural(S.weak_devices, 'słabe', 'słabe', 'słabych')} ({S.blocked_devices} z blokadą) · {S.valuable_targets} {plural(S.valuable_targets, 'cenny cel', 'cenne cele', 'cennych celów')}</>}
+          help="Słabe: ocena Z poniżej progu S1 albo niespełnione wymaganie obowiązkowe EN 303 645 (blokada, R3) – prawdopodobny punkt wejścia. Cenny cel: K (konsekwencje przejęcia) co najmniej próg celu." />
       </div>
 
       {res.recommendations.length > 0 && (
@@ -60,6 +64,7 @@ export function Result() {
         <Paths />
         <Exceptions />
       </div>
+      <DataOutCard />
 
       <Export />
 
@@ -110,7 +115,9 @@ function ZoneBoard() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-[13.5px] font-medium">{label(d.id)}</span>
-                        {d.weak && <Badge tone="bad" title="Z poniżej progu S1 – prawdopodobny punkt wejścia">słabe</Badge>}
+                        {d.blocked.length > 0
+                          ? <Badge tone="bad" title={`Wymaganie obowiązkowe niespełnione: ${d.blocked.join('; ')}`}>blokada</Badge>
+                          : d.weak && <Badge tone="bad" title="Z poniżej progu S1 – prawdopodobny punkt wejścia">słabe</Badge>}
                         {d.near_gate && <Badge tone="warn" title="Z blisko progu – strefa zależy od dokładności oceny">blisko progu</Badge>}
                       </span>
                       <span className="block truncate text-[12px] text-muted">
@@ -134,17 +141,28 @@ function Rules() {
   const rub = useStore(s => s.rubric)!;
   return (
     <details className="mt-4 rounded-xl border border-line bg-surface px-5 py-3 text-[13.5px]">
-      <summary className="cursor-pointer font-medium">Reguły przydziału (pierwsza pasująca wygrywa)</summary>
+      <summary className="cursor-pointer font-medium">Reguły przydziału i przepływów (pierwsza pasująca wygrywa)</summary>
+      <p className="mt-3 text-muted">
+        Słabe urządzenie: Z &lt; {num(rub.s1_gate.value, 0)} albo poziom kryterium, który nie spełnia wymagania obowiązkowego
+        EN 303 645 ({Object.values(rub.criteria).flatMap(c => Object.values(c.levels).filter(l => l.violates).map(l => l.violates)).join(', ')}).
+      </p>
       <ul className="mt-3 space-y-1.5">
         {Object.entries(rub.rules).map(([k, v]) => (
           <li key={k} className="flex items-start gap-2"><RuleBadge rule={k} /><span>{v}</span></li>
         ))}
       </ul>
       <p className="mt-3 text-muted">
-        Próg S1: Z ≥ {num(rub.s1_gate.value, 0)}. Hub Zigbee jest oceniany jak najsłabsze ogniwo: min(Z huba, Z jego urządzeń).
-        Gdy routera nie stać na daną strefę, urządzenie z Z ≥ progu trafia do S1, a pozostałe do S3.
+        Najpierw izolujemy słabe urządzenia (R3, R4), potem pozostałe rozdzielamy według potrzeby internetu (R5, R6).
+        Hub Zigbee jest oceniany jak najsłabsze ogniwo: min(Z huba, Z jego urządzeń) i dziedziczy ich blokady.
+        Gdy routera nie stać na strefę z R5/R6, R7 wybiera najbliższą dostępną (S2 → S1 → S3).
         Progi są oznaczone jako ZAŁOŻENIE (docs/model.md).
       </p>
+      <p className="mt-4 font-medium">Reguły przepływów (status każdego przepływu w strefie urządzenia)</p>
+      <ul className="mt-2 space-y-1.5">
+        {Object.entries(rub.flow_rules).map(([k, v]) => (
+          <li key={k} className="flex items-start gap-2"><RuleBadge rule={k} /><span>{v}</span></li>
+        ))}
+      </ul>
     </details>
   );
 }
@@ -181,19 +199,23 @@ function Paths() {
 
 function Exceptions() {
   const ex = useStore(s => s.res!.exceptions);
+  const rej = useStore(s => s.res!.rejected);
+  const rows = [...ex.map(e => ({ ...e, status: 'wyjątek' as const })), ...rej.map(e => ({ ...e, status: 'odrzucony' as const }))];
   return (
-    <Card title={`${ex.length} ${plural(ex.length, 'wyjątek', 'wyjątki', 'wyjątków')} w zaporze`}
-      subtitle="Przepływy, których polityka strefy nie przepuszcza" pad={ex.length === 0}>
-      {ex.length === 0 ? <p className="text-sm text-muted">Brak – wszystkie przepływy mieszczą się w politykach stref.</p> : (
+    <Card title={`${ex.length} ${plural(ex.length, 'wyjątek', 'wyjątki', 'wyjątków')} w zaporze` +
+      (rej.length ? ` · ${rej.length} ${plural(rej.length, 'odrzucony', 'odrzucone', 'odrzuconych')}` : '')}
+      subtitle="Przepływy, których polityka strefy nie przepuszcza" pad={rows.length === 0}>
+      {rows.length === 0 ? <p className="text-sm text-muted">Brak – wszystkie przepływy mieszczą się w politykach stref.</p> : (
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Urządzenie</th><th>Przepływ</th><th>Kierunek</th></tr></thead>
+            <thead><tr><th>Urządzenie</th><th>Przepływ</th><th>Kierunek</th><th>Decyzja</th></tr></thead>
             <tbody>
-              {ex.map((e, i) => (
-                <tr key={i} className="clickable" onClick={() => openDevice(e.device)}>
+              {rows.map((e, i) => (
+                <tr key={i} className="clickable" onClick={() => openDevice(e.device)} title={e.reason}>
                   <td className="font-medium">{label(e.device)}</td>
                   <td>{e.flow} <span className="text-[12px] text-muted">({e.port})</span></td>
                   <td className="text-muted whitespace-nowrap">{e.direction}</td>
+                  <td className="whitespace-nowrap"><span className="inline-flex items-center gap-1.5"><RuleBadge rule={e.rule} /><FlowStatusBadge status={e.status} /></span></td>
                 </tr>
               ))}
             </tbody>
@@ -201,6 +223,39 @@ function Exceptions() {
         </div>
       )}
     </Card>
+  );
+}
+
+function DataOutCard() {
+  const out = useStore(s => s.res!.data_out);
+  return (
+    <div className="mt-4">
+      <Card title="Dane wrażliwe wychodzące z domu"
+        subtitle="Przepływy do chmury producenta, które niosą dane wrażliwe. Segmentacja ich nie blokuje – chroni je tylko szyfrowanie."
+        pad={out.length === 0}>
+        {out.length === 0 ? <p className="text-sm text-muted">Brak – żadne urządzenie nie wysyła danych wrażliwych do chmury.</p> : (
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead><tr><th>Urządzenie</th><th>Strefa</th><th>Dane</th><th>Szyfrowanie</th></tr></thead>
+              <tbody>
+                {out.map(x => (
+                  <tr key={x.device} className="clickable" onClick={() => openDevice(x.device)}>
+                    <td className="font-medium">{label(x.device)}</td>
+                    <td><ZoneBadge zone={x.zone} size="sm" /></td>
+                    <td><DataTags keys={x.data} /></td>
+                    <td className="whitespace-nowrap">
+                      {x.weak_channel
+                        ? <Badge tone="bad" title="Szyfrowanie słabsze niż najlepszy poziom skali (kryterium enc)">{x.enc ?? '–'}</Badge>
+                        : <span className="text-muted">{x.enc ?? '–'}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
 
