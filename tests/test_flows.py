@@ -1,15 +1,12 @@
 from __future__ import annotations
 
-from engine import ModelOptions
 from engine.flows import exception_direction, is_exception, required_flows
 
 from .helpers import RUBRIC, archetype_variant, scenario
 
 
-def _flows(archetype, extra=(), options=None, **kw):
+def _flows(archetype, extra=(), **kw):
     scn = scenario([{"id": "d", "archetype": archetype, "room": "sal", **kw}], extra_archetypes=extra)
-    if options:
-        scn = scn.with_options(options)
     return [(f.type, f.label) for f in required_flows(scn, scn.device("d"))]
 
 
@@ -43,13 +40,10 @@ def test_update_flow_only_for_auto_updates():
     assert ("upd", "pobieranie aktualizacji") in _flows("tv", overrides={"upd": "auto"})
 
 
-def test_p1_unknown_update_uses_worst_value():
+def test_unknown_update_uses_worst_value():
     # Archetyp deklaruje auto, ale pochodzenie nieznane: punktacja liczy „brak”, przepływ też nie powstaje.
     shady = archetype_variant("lock", "shady_lock", upd=("auto", "unknown"))
     assert all(t != "upd" for t, _ in _flows("shady_lock", extra=[shady]))
-    # Tryb zgodności z prototypem: przepływ z wartości deklarowanej.
-    proto = _flows("shady_lock", extra=[shady], options=ModelOptions.prototype())
-    assert ("upd", "pobieranie aktualizacji") in proto
 
 
 def test_exceptions_follow_zone_policy():

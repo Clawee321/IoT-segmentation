@@ -17,11 +17,9 @@ from fastapi.staticfiles import StaticFiles
 from engine import SchemaError, Scenario
 
 from . import service as svc
-from .models import (
-    AnalysisFormat, AnalyzeRequest, ExperimentFormat, ExplainRequest, ScenarioOptions, SummaryRequest, SweepRequest,
-)
+from .models import AnalysisFormat, AnalyzeRequest, ScenarioOptions
 
-API_VERSION = "0.1.0"
+API_VERSION = "0.2.0"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
@@ -40,10 +38,9 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
         title="Segmentacja sieci smart home – API",
         version=API_VERSION,
         description=(
-            "Ocena urządzeń IoT, przydział stref sieci i dozwolone przepływy dla konfiguracji domu. "
-            "Wyniki liczy silnik `engine` (deterministyczny). Współczynniki modelu oznaczone w rubryce jako "
-            "ZAŁOŻENIE nie są skalibrowane. Strefy S1/S2/S3 to grupy izolacji, nie ranking zaufania "
-            "(docs/model.md §9.4)."
+            "Ocena urządzeń IoT, przydział stref sieci regułami decyzyjnymi (R0–R4), dozwolone przepływy i ścieżki "
+            "ataku dla konfiguracji domu. Wyniki liczy silnik `engine` (deterministyczny). Wartości oznaczone "
+            "w rubryce jako ZAŁOŻENIE nie są skalibrowane (docs/model.md)."
         ),
     )
 
@@ -63,8 +60,7 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
 
     def scenario_from(req: ScenarioOptions) -> Scenario:
-        scn = store.build(req.scenario.to_raw())
-        return svc.apply_options(scn, lam=req.lam, networks=req.networks, prototype_compat=req.prototype_compat)
+        return svc.apply_options(store.build(req.scenario.to_raw()), networks=req.networks)
 
     def analysis_response(an, fmt: str, explain: bool) -> Response:
         if fmt == "json":
@@ -72,10 +68,6 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
         if explain:
             raise SchemaError(["explain: uzasadnienia są dostępne tylko w formacie json"])
         return _text(svc.render_analysis(an, fmt), fmt)
-
-    def experiment_response(obj, fmt: str) -> Response:
-        out = svc.render_experiment(obj, fmt)
-        return JSONResponse(out) if fmt == "json" else _text(out, fmt)
 
     # --- informacje --------------------------------------------------------
 
@@ -87,7 +79,7 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
     def health() -> dict[str, Any]:
         return {"status": "ok", "version": API_VERSION}
 
-    @app.get("/api/rubric", tags=["informacje"], summary="Rubryka: kryteria osi Z, funkcje (K), strefy, współczynniki")
+    @app.get("/api/rubric", tags=["informacje"], summary="Rubryka: kryteria osi Z, funkcje (K), progi, reguły, strefy")
     def rubric() -> dict[str, Any]:
         return svc.rubric_to_dict(svc.default_data()[0])
 
@@ -111,45 +103,25 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
     def scenario_analysis(
         name: str,
         format: AnalysisFormat = "json",
-        lam: float | None = Query(None, description="λ – nadpisuje ustawienie scenariusza"),
         networks: int | None = Query(None, description="liczba sieci IoT"),
-        verify: bool = False,
-        sensitivity: bool = False,
-        prototype_compat: bool = False,
         explain: bool = False,
     ) -> Response:
-        scn = svc.apply_options(store.load(name), lam=lam, networks=networks, prototype_compat=prototype_compat)
-        an = svc.run_analysis(scn, verify=verify, sensitivity=sensitivity)
+        an = svc.run_analysis(svc.apply_options(store.load(name), networks=networks))
         return analysis_response(an, format, explain)
 
     # --- analiza dowolnej konfiguracji ------------------------------------
 
     @app.post("/api/analyze", tags=["analiza"], summary="Analiza konfiguracji domu (wynik lub eksport)")
     def analyze(req: AnalyzeRequest, format: AnalysisFormat = "json") -> Response:
-        """`format=json` – pełny wynik (`engine.to_dict`); `md` – raport; `csv` – tabela urządzeń;
+        """`format=json` – pełny wynik (`engine.to_dict`); `md` – raport;
         `nft` – szkic reguł nftables (do przeglądu, nietestowany na routerze)."""
-        an = svc.run_analysis(scenario_from(req), verify=req.verify, sensitivity=req.sensitivity)
+        an = svc.run_analysis(scenario_from(req))
         return analysis_response(an, format, req.explain)
 
     @app.post("/api/explain/{device_id}", tags=["analiza"], summary="Uzasadnienie oceny i strefy urządzenia")
-    def explain(device_id: str, req: ExplainRequest) -> dict[str, Any]:
-        an = svc.run_analysis(scenario_from(req), sensitivity=req.sensitivity)
+    def explain(device_id: str, req: ScenarioOptions) -> dict[str, Any]:
+        an = svc.run_analysis(scenario_from(req))
         return svc.explain_device(an, device_id)
-
-    # --- wrażliwość (etap 2) ----------------------------------------------
-
-    @app.get("/api/parameters", tags=["wrażliwość"], summary="Parametry modelu dostępne w eksperymentach")
-    def parameters(scenario: str = Query("dom_rodzinny", description="scenariusz wbudowany (wartości bazowe)")) -> list[dict[str, Any]]:
-        return svc.parameters_list(store.load(scenario))
-
-    @app.post("/api/sweep", tags=["wrażliwość"], summary="Przemiatanie jednego parametru (jak --sweep PARAM)")
-    def sweep(req: SweepRequest, format: ExperimentFormat = "json") -> Response:
-        return experiment_response(svc.run_sweep(scenario_from(req), req.param, req.values, req.refine), format)
-
-    @app.post("/api/sweep/summary", tags=["wrażliwość"],
-              summary="Podsumowanie małych zaburzeń parametrów (jak --sweep all / a,b)")
-    def sweep_summary(req: SummaryRequest, format: ExperimentFormat = "json") -> Response:
-        return experiment_response(svc.run_summary(scenario_from(req), req.params), format)
 
     # --- frontend (zbudowany React z frontend/, bez logiki modelu – docs/frontend.md) ---
 

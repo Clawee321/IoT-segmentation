@@ -1,8 +1,8 @@
-/* Adres widoku w części # adresu: #/strona albo #/strona/urządzenie (np. #/urzadzenia/kamera_wejscie).
+/* Adres widoku w części # adresu: #/strona albo #/strona/urządzenie (np. #/wynik/kamera_wejscie).
  * Urządzenie w adresie otwiera panel z jego uzasadnieniem i konfiguracją na dowolnej stronie. */
 import { useSyncExternalStore } from 'react';
 
-export const PAGES = ['przeglad', 'urzadzenia', 'przeplywy', 'wrazliwosc', 'model', 'scenariusz'] as const;
+export const PAGES = ['wynik', 'dom'] as const;
 export type Page = (typeof PAGES)[number];
 
 export interface Route {
@@ -12,7 +12,7 @@ export interface Route {
 
 function parse(hash: string): Route {
   const [p, d] = hash.replace(/^#\/?/, '').split('/');
-  const page = (PAGES as readonly string[]).includes(p) ? (p as Page) : 'przeglad';
+  const page = (PAGES as readonly string[]).includes(p) ? (p as Page) : 'wynik';
   return { page, device: d ? decodeURIComponent(d) : null };
 }
 

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { DeviceExplanation, Remote } from '../api/types';
 import { Alert, Badge, Button, Checkbox, Drawer, Field, Segmented, Select, cx } from '../components/ui';
-import { FlowStatusBadge, ProvenanceBadge, ZoneBadge, useZoneLabel } from '../components/domain';
+import { FlowStatusBadge, ProvenanceBadge, RuleBadge, ZoneBadge } from '../components/domain';
 import { label, num, plural, val } from '../lib/format';
 import { useDeviceResult, useExplanation, useStaleClass } from '../state/hooks';
 import { openDevice, useRoute } from '../state/route';
@@ -66,61 +66,45 @@ function Why({ id }: { id: string }) {
   const errors = useStore(s => s.errors);
   if (!x) return <p className="p-5 text-sm text-muted">{errors ? 'Brak wyniku – konfiguracja została odrzucona.' : 'Liczenie wyniku…'}</p>;
   if (x.core) {
+    const n = x.weak_with_core_reach.length;
     return (
       <div className={cx('p-5 text-sm', stale)}>
         <p>To zasób Rdzenia ({x.archetype}) – cel, który segmentacja chroni. Nie jest oceniany ani przenoszony między strefami.</p>
-        <p className="mt-3">
-          Drogę do Rdzenia ma teraz <b>{x.iot_with_core_reach}</b> {plural(x.iot_with_core_reach, 'urządzenie', 'urządzenia', 'urządzeń')} IoT.
-        </p>
+        {n > 0 && (
+          <p className="mt-3">
+            Przez wyjątki do NAS dociera tu {n} {plural(n, 'słabe urządzenie', 'słabe urządzenia', 'słabych urządzeń')}: {x.weak_with_core_reach.map(label).join(', ')}.
+          </p>
+        )}
       </div>
     );
   }
-  return <div className={stale}><ZoneStep x={x} /><TrustStep x={x} /><RiskStep x={x} /><FlowsStep x={x} /></div>;
+  return <div className={stale}><RuleStep x={x} /><TrustStep x={x} /><PathsStep x={x} /><FlowsStep x={x} /></div>;
 }
 
-function ZoneStep({ x }: { x: DeviceExplanation }) {
-  const zl = useZoneLabel();
-  const best = x.alternatives.find(a => a.chosen);
+function RuleStep({ x }: { x: DeviceExplanation }) {
   return (
-    <Step n={1} title="Wybór strefy">
-      {x.zone_inherited_from_hub && (
-        <p className="mb-3">Urządzenie Zigbee nie ma adresu IP – działa w strefie swojego huba. Tabela pokazuje strefy możliwe dla huba.</p>
-      )}
-      <p className="mb-3">
-        Solver porównał strefy i wybrał <b>{zl(x.zone)}</b>{best ? <>, bo daje najmniejszą wartość funkcji celu J dla całego domu ({num(best.J, 2)})</> : null}.
-        Ocena zależy od całego systemu – przeniesienie urządzenia zmienia ryzyko także innych urządzeń.
-      </p>
-      {x.alternatives.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-line">
-          <table className="table">
-            <thead><tr><th>Strefa</th><th className="n">Ryzyko łączne</th><th className="n">Wyjątki</th><th className="n">J</th></tr></thead>
-            <tbody>
-              {x.alternatives.map(a => (
-                <tr key={a.zone} aria-selected={a.chosen}>
-                  <td><ZoneBadge zone={a.zone} size="sm" />{a.chosen && <span className="ml-2 text-[12px] font-medium">wybrana</span>}</td>
-                  <td className="n">{num(a.risk)}</td><td className="n">{a.exceptions}</td><td className="n"><b>{num(a.J, 2)}</b></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {x.s1_blocked_by.length > 0 && (
-        <p className="mt-3 text-[13px]">
-          Strefa S1 jest niedostępna: wymaga Z ≥ {val(x.s1_gate)}, a tego progu nie spełnia: {x.s1_blocked_by.map(label).join(', ')}.
+    <Step n={1} title="Reguła przydziału" value={<RuleBadge rule={x.rule} />}>
+      <p className="font-medium">{x.rule_label}</p>
+      <p className="mt-1">{x.reason}.</p>
+      {x.weakest && (
+        <p className="mt-3 text-[13px] text-muted">
+          Hub jest oceniany jak najsłabsze ogniwo swojej sieci Zigbee: własne Z = {num(x.Z, 2)}, ale decyduje Z = {num(x.Z_used, 2)}
+          urządzenia {label(x.weakest)}. Wymiana albo aktualizacja tego urządzenia zmieni strefę całej sieci Zigbee.
         </p>
       )}
-      {x.sensitivity && <p className="mt-3 text-[13px]">Wrażliwość na Z ± 1: {x.sensitivity}.</p>}
+      {x.near_gate && (
+        <p className="mt-3"><Badge tone="warn">blisko progu</Badge> <span className="text-[13px] text-muted">Z różni się od progu {val(x.s1_gate)} o mniej niż margines – pomiar egzemplarza może zmienić strefę.</span></p>
+      )}
     </Step>
   );
 }
 
 function TrustStep({ x }: { x: DeviceExplanation }) {
   return (
-    <Step n={2} title="Zaufanie Z" value={<>{num(x.Z, 2)} <span className="text-[12.5px] font-normal text-muted">/ 10</span></>}>
+    <Step n={2} title="Ocena bezpieczeństwa Z" value={<>{num(x.Z, 2)} <span className="text-[12.5px] font-normal text-muted">/ 10</span></>}>
       <p className="mb-3 text-muted">
-        Średnia ważona punktów kryteriów (ETSI EN 303 645). Pewność oceny: <b className="text-ink">{x.confidence_label}</b>.
-        Wartość „nieznane” liczy się jako najgorszy poziom skali.
+        Średnia ważona punktów 6 kryteriów (ETSI EN 303 645). Wartość „nieznane” liczy się jako najgorszy poziom skali.
+        {x.weak ? <> Z jest poniżej progu {val(x.s1_gate)} – urządzenie uznajemy za <b className="text-bad">słabe</b> (prawdopodobny punkt wejścia).</> : null}
       </p>
       <ul className="divide-y divide-line rounded-lg border border-line">
         {x.criteria.map(c => (
@@ -152,25 +136,25 @@ function TrustStep({ x }: { x: DeviceExplanation }) {
   );
 }
 
-function RiskStep({ x }: { x: DeviceExplanation }) {
-  const paths = Object.entries(x.core_paths || {});
-  const Row = ({ k, v, children }: { k: string; v: string; children: ReactNode }) => (
-    <div className="grid grid-cols-[88px_56px_1fr] gap-3 py-1.5">
-      <dt className="font-medium">{k}</dt><dd className="text-right num">{v}</dd><dd className="text-muted">{children}</dd>
-    </div>
-  );
+function PathsStep({ x }: { x: DeviceExplanation }) {
   return (
-    <Step n={3} title="Ryzyko efektywne" value={num(x.r, 2)}>
-      <dl className="divide-y divide-line">
-        <Row k="K" v={String(x.K)}>konsekwencje przejęcia: {x.capabilities.join(', ')}</Row>
-        <Row k="E" v={num(x.E, 2)}>ekspozycja: {x.E_reason}</Row>
-        <Row k="R" v={num(x.R, 2)}>ryzyko własne (z Z i K)</Row>
-        <Row k="I" v={num(x.I, 2)}>
-          wpływ na otoczenie – osiągalne w strefie: {x.reachable.length ? x.reachable.map(label).join(', ') : 'brak'}
-          {paths.length > 0 && <><br /><b className="text-ink">Droga do Rdzenia:</b> {paths.map(([k, v]) => `${label(k)} (${v})`).join('; ')}</>}
-        </Row>
-        <Row k="R efekt." v={num(x.r, 2)}>R · E · (1 + I)</Row>
-      </dl>
+    <Step n={3} title="Ścieżki ataku">
+      <p className="mb-2">
+        K = {x.K} ({x.capabilities.join(', ')}){x.valuable ? <> – <b>cenny cel</b>.</> : ' – nie jest cennym celem.'}
+      </p>
+      {x.valuable && (
+        <p className="mb-2">
+          Słabe urządzenia, które go osiągają: <b>{x.attackers.length}</b> (w płaskiej sieci: {x.attackers_flat})
+          {x.attackers.length > 0 && <span className="text-muted"> – {x.attackers.map(label).join(', ')}</span>}.
+        </p>
+      )}
+      {x.weak && (
+        <p className="mb-2">
+          Jako słabe urządzenie osiąga cenne cele: {x.targets.length ? x.targets.map(label).join(', ') : 'żadnego'}
+          {x.core_reach && <>, a także <b className="text-bad">Rdzeń</b> (przez wyjątek do NAS w swojej strefie)</>}.
+        </p>
+      )}
+      {!x.valuable && !x.weak && <p className="text-muted">Urządzenie nie jest ani słabe, ani cennym celem – nie tworzy ścieżek ataku.</p>}
     </Step>
   );
 }
@@ -197,7 +181,7 @@ function FlowsStep({ x }: { x: DeviceExplanation }) {
 // ---------------------------------------------------------------------------
 
 const REMOTE: { value: Remote; label: string }[] = [
-  { value: 'relay', label: 'przez chmurę producenta' },
+  { value: 'relay', label: 'przez chmurę producenta (potrzebuje internetu)' },
   { value: 'vpn', label: 'tylko przez VPN domowy' },
   { value: 'none', label: 'wyłączony' },
 ];

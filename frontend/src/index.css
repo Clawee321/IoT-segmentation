@@ -1,9 +1,8 @@
 @import "tailwindcss";
 
 /* Tokeny kolorów (jasny i ciemny motyw – według ustawień systemu).
-   Kolory stref: paleta kategorialna (tożsamość strefy), sprawdzona walidatorem palety (rozróżnialność przy
-   zaburzeniach widzenia barw). S1/S2/S3 NIE są skalą ani „sygnalizacją świetlną” – strefy to grupy izolacji,
-   nie ranking zaufania (docs/model.md §9.4). Kod strefy zawsze stoi tekstem obok koloru. */
+   Kolory stref: paleta kategorialna (tożsamość strefy), rozróżnialna przy zaburzeniach widzenia barw.
+   Kod strefy zawsze stoi tekstem obok koloru. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f5f6f8, #111214);

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .schema import Device, Scenario, ZonePolicy
-from .scoring import attribute, effective_value
+from .scoring import effective_value
 
 
 @dataclass(frozen=True)
@@ -40,13 +40,9 @@ def required_flows(scn: Scenario, device: Device) -> tuple[Flow, ...]:
         )
     if a.cloud == "hybrid" and device.remote == "vpn":
         out.append(Flow("cli", "dostęp zdalny przez VPN domowy (z Rdzenia)", "VPN → LAN"))
-    if "upd" in scn.rubric.criteria:
-        if scn.rubric.model.options.unknown_in_flows:
-            upd = effective_value(scn, device, "upd")  # P1: unknown → najgorsza wartość (brak aktualizacji)
-        else:
-            upd = attribute(scn, device, "upd")[0]      # prototyp: wartość deklarowana
-        if upd == "auto":
-            out.append(Flow("upd", "pobieranie aktualizacji", "tcp/443"))
+    # Aktualizacje z wartości efektywnej: „unknown” → najgorsza wartość (brak aktualizacji).
+    if "upd" in scn.rubric.criteria and effective_value(scn, device, "upd") == "auto":
+        out.append(Flow("upd", "pobieranie aktualizacji", "tcp/443"))
     if a.core_client:
         out.append(Flow("cli", a.core_client_label or "wykrywanie z Rdzenia (mDNS)", "mDNS + tcp"))
     if a.local_control and device.local:

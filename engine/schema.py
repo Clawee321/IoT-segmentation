@@ -45,11 +45,6 @@ class Provenance(str, Enum):
             self.value
         ]
 
-    @property
-    def is_known(self) -> bool:
-        """Czy wartość jest potwierdzona (liczy się do pewności danych)."""
-        return self in (Provenance.DECLARED, Provenance.TESTED)
-
 
 @dataclass(frozen=True)
 class Sourced:
@@ -96,35 +91,6 @@ class Capability:
 
 
 @dataclass(frozen=True)
-class ModelOptions:
-    """Przełączniki poprawek względem prototypu i parametry solvera."""
-
-    unknown_in_flows: bool = True
-    hub_gate_includes_zigbee: bool = True
-    exact_search_limit: int = 50000
-    verify_limit: int = 300000
-    local_search_passes: int = 60
-    random_starts: int = 4
-    seed: int = 7
-
-    @classmethod
-    def prototype(cls) -> "ModelOptions":
-        """Wyłącza poprawki P1–P5 – logika modelu jak w prototypie (docs/model.md §6)."""
-        return cls(unknown_in_flows=False, hub_gate_includes_zigbee=False, exact_search_limit=0)
-
-
-@dataclass(frozen=True)
-class ModelParams:
-    risk_base: Sourced
-    risk_k_slope: Sourced
-    exposure: dict[str, Sourced]  # cloud, vpn, none, zigbee
-    impact_k_divisor: Sourced
-    impact_cap: Sourced
-    impact_core_bonus: Sourced
-    options: ModelOptions = field(default_factory=ModelOptions)
-
-
-@dataclass(frozen=True)
 class ZonePolicy:
     key: str
     label: str
@@ -139,15 +105,13 @@ class Rubric:
     criteria: dict[str, Criterion]
     capabilities: dict[str, Capability]
     s1_gate: Sourced
-    model: ModelParams
+    target_threshold: Sourced
+    near_gate_margin: Sourced
     zones: dict[str, ZonePolicy]
     zone_policy_source: str
     networks: dict[int, tuple[str, ...]]
     warnings: tuple[str, ...] = ()
     zone_policy_refs: tuple[str, ...] = ()
-
-    def with_options(self, options: ModelOptions) -> "Rubric":
-        return replace(self, model=replace(self.model, options=options))
 
 
 @dataclass(frozen=True)
@@ -198,7 +162,6 @@ class Device:
 
 @dataclass(frozen=True)
 class Settings:
-    lam: float = 1.0
     iot_networks: int = 3
 
 
@@ -222,17 +185,12 @@ class Scenario:
                 return d
         raise KeyError(device_id)
 
-    def with_settings(self, *, lam: float | None = None, iot_networks: int | None = None) -> "Scenario":
-        s = self.settings
-        new = Settings(
-            lam=s.lam if lam is None else float(lam),
-            iot_networks=s.iot_networks if iot_networks is None else int(iot_networks),
-        )
+    def with_settings(self, *, iot_networks: int | None = None) -> "Scenario":
+        if iot_networks is None:
+            return self
+        new = Settings(iot_networks=int(iot_networks))
         _check_settings(new, self.rubric)
         return replace(self, settings=new)
-
-    def with_options(self, options: ModelOptions) -> "Scenario":
-        return replace(self, rubric=self.rubric.with_options(options))
 
     @property
     def available_zones(self) -> tuple[str, ...]:
@@ -347,37 +305,6 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
             source=ctx.source(cap, where),
         )
 
-    m = ctx.mapping(raw.get("model"), "model")
-    exp_raw = ctx.mapping(m.get("exposure"), "model.exposure")
-    exposure = {}
-    for k in ("cloud", "vpn", "none", "zigbee"):
-        if k not in exp_raw:
-            ctx.errors.append(f"model.exposure: brak wartości „{k}”")
-        exposure[k] = ctx.sourced(exp_raw.get(k, {"value": 1.0}), f"model.exposure.{k}", 0, None)
-    opt_raw = m.get("options") or {}
-    defaults = ModelOptions()
-    opts = {}
-    for f_name in ModelOptions.__dataclass_fields__:
-        if f_name in opt_raw:
-            want = type(getattr(defaults, f_name))
-            val = opt_raw[f_name]
-            if not isinstance(val, want) or (want is int and isinstance(val, bool)):
-                ctx.errors.append(f"model.options.{f_name}: oczekiwano typu {want.__name__}")
-                continue
-            opts[f_name] = val
-    unknown_opts = set(opt_raw) - set(ModelOptions.__dataclass_fields__)
-    if unknown_opts:
-        ctx.errors.append(f"model.options: nieznane przełączniki {sorted(unknown_opts)}")
-    model = ModelParams(
-        risk_base=ctx.sourced(m.get("risk_base"), "model.risk_base"),
-        risk_k_slope=ctx.sourced(m.get("risk_k_slope"), "model.risk_k_slope"),
-        exposure=exposure,
-        impact_k_divisor=ctx.sourced(m.get("impact_k_divisor"), "model.impact_k_divisor", 1e-9, None),
-        impact_cap=ctx.sourced(m.get("impact_cap"), "model.impact_cap", 0, None),
-        impact_core_bonus=ctx.sourced(m.get("impact_core_bonus"), "model.impact_core_bonus", 0, None),
-        options=ModelOptions(**opts),
-    )
-
     zones: dict[str, ZonePolicy] = {}
     for key, z in ctx.mapping(raw.get("zones"), "zones").items():
         where = f"strefa {key}"
@@ -397,6 +324,9 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
         )
     if "C" not in zones or zones["C"].iot:
         ctx.errors.append("zones: wymagana strefa Rdzenia „C” z iot: false")
+    for z in ("S1", "S2", "S3"):
+        if z not in zones or not zones[z].iot:
+            ctx.errors.append(f"zones: reguły przydziału wymagają strefy IoT „{z}”")
 
     networks: dict[int, tuple[str, ...]] = {}
     for k, zs in ctx.mapping(raw.get("networks"), "networks").items():
@@ -411,6 +341,8 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
                 ctx.errors.append(f"networks.{n}: „{z}” nie jest strefą IoT")
         if not zs:
             ctx.errors.append(f"networks.{n}: pusta lista stref")
+        elif "S3" not in zs:
+            ctx.errors.append(f"networks.{n}: brak strefy S3 (strefa zapasowa reguł przydziału)")
         networks[n] = zs
 
     zone_policy_refs = ctx.str_list(raw.get("zone_policy_refs"), "zone_policy_refs")
@@ -419,7 +351,8 @@ def load_rubric(path: str | Path | None = None) -> Rubric:
         criteria=criteria,
         capabilities=capabilities,
         s1_gate=ctx.sourced(raw.get("s1_gate"), "s1_gate", 0, 10),
-        model=model,
+        target_threshold=ctx.sourced(raw.get("target_threshold"), "target_threshold", 0, 10),
+        near_gate_margin=ctx.sourced(raw.get("near_gate_margin"), "near_gate_margin", 0, 10),
         zones=zones,
         zone_policy_source=ctx.source({"source": raw.get("zone_policy_source")}, "polityka stref"),
         networks=networks,
@@ -453,7 +386,6 @@ def load_archetypes(path: str | Path | None, rubric: Rubric) -> dict[str, Archet
         if cloud is not None and cloud not in CLOUD_MODES:
             ctx.errors.append(f"{where}: cloud musi być jednym z {CLOUD_MODES}, jest {cloud!r}")
         if cloud is None and not core and conn in ("wifi", "eth"):
-            # Poprawka P3: prototyp traktował brak pola jak dostęp przez chmurę bez ostrzeżenia.
             ctx.errors.append(f"{where}: urządzenie IP spoza Rdzenia wymaga pola cloud (only | hybrid)")
         caps = a.get("capabilities") or []
         if not isinstance(caps, list) or not caps:
@@ -461,7 +393,6 @@ def load_archetypes(path: str | Path | None, rubric: Rubric) -> dict[str, Archet
             caps = []
         for c in caps:
             if c not in rubric.capabilities:
-                # Poprawka P3: prototyp przyjmował K = 0 dla nieznanej funkcji.
                 ctx.errors.append(f"{where}: nieznana funkcja „{c}” (brak w rubryce)")
         attrs: dict[str, Attribute] = {}
         raw_attrs = ctx.mapping(a.get("attributes"), f"{where}.attributes")
@@ -509,8 +440,6 @@ def _check_settings(s: Settings, rubric: Rubric) -> None:
     errs = []
     if s.iot_networks not in rubric.networks:
         errs.append(f"settings.iot_networks: dozwolone wartości {sorted(rubric.networks)}, jest {s.iot_networks}")
-    if s.lam < 0:
-        errs.append("settings.lambda: λ nie może być ujemna")
     if errs:
         raise SchemaError(errs)
 
@@ -600,10 +529,11 @@ def build_scenario(
         ctx.errors.append("scenariusz: brak pomieszczeń (rooms)")
 
     s_raw = raw.get("settings") or {}
-    settings = Settings(
-        lam=float(ctx.number(s_raw.get("lambda", 1.0), "settings.lambda", 0, None)),
-        iot_networks=int(ctx.number(s_raw.get("iot_networks", 3), "settings.iot_networks")),
-    )
+    s_raw = ctx.mapping(s_raw, "settings")
+    unknown = set(s_raw) - {"iot_networks"}
+    if unknown:
+        ctx.errors.append(f"settings: nieznane ustawienia {sorted(unknown)} (dozwolone: iot_networks)")
+    settings = Settings(iot_networks=int(ctx.number(s_raw.get("iot_networks", 3), "settings.iot_networks")))
     if settings.iot_networks not in rubric.networks:
         ctx.errors.append(f"settings.iot_networks: dozwolone wartości {sorted(rubric.networks)}")
 
@@ -658,7 +588,7 @@ def build_scenario(
     zigbee = [d for d in devices if archetypes[d.archetype].is_zigbee]
     if zigbee and not hubs:
         ctx.warnings.append(
-            "Urządzenia Zigbee bez huba: " + ", ".join(d.id for d in zigbee) + " – strefa „brak huba” (X)"
+            "Urządzenia Zigbee bez huba: " + ", ".join(d.id for d in zigbee) + " – izolowane radiowo (strefa X)"
         )
     if len(hubs) > 1:
         ctx.warnings.append(

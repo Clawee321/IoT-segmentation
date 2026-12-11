@@ -2,37 +2,27 @@ from __future__ import annotations
 
 import json
 
-from engine import analyze, to_csv, to_json, to_markdown, to_nftables
+from engine import analyze, to_json, to_markdown, to_nftables
 from engine.__main__ import main
-from engine.fmt import f0, f1, f2, plural
+from engine.fmt import f2, num, plural
 
 from .conftest import SCENARIOS
 
 
-def test_number_formatting_matches_javascript():
-    assert f2(1.125) == "1,13"            # toFixed: dokładna wartość binarna, remis w górę
-    assert f2(0.475) == "0,47"            # 0,475 w binarnym jest nieco mniej niż 0,475
-    assert f1(0.25) == "0,3"              # Math.round(2,5) = 3
-    assert f1(-0.04) == "0,0"
-    assert f0(56.5) == "57"
+def test_number_formatting():
+    assert f2(5.35) == "5,35" and f2(9) == "9,00"
+    assert num(6) == "6" and num(0.5) == "0,5"
     assert [plural(n, "wyjątek", "wyjątki", "wyjątków") for n in (1, 2, 5, 12, 22)] == [
         "wyjątek", "wyjątki", "wyjątków", "wyjątków", "wyjątki"]
 
 
-def test_markdown_extended(ref):
-    md = to_markdown(analyze(ref, with_verification=True))
-    assert md.startswith("# Segmentacja domu IoT – raport")
-    assert "## Metoda przydziału" in md
-    assert "przydział optymalny" in md
-    assert "## Wartości oznaczone jako ZAŁOŻENIE" in md
-
-
-def test_csv_shape(ref):
-    an = analyze(ref)
-    lines = to_csv(an).splitlines()
-    assert lines[0].startswith("urzadzenie;pomieszczenie;archetyp")
-    assert len(lines) == 1 + an.kpis.iot_devices
-    assert all(len(line.split(";")) == 12 for line in lines)
+def test_markdown_report(ref):
+    md = to_markdown(analyze(ref))
+    assert md.startswith("# Segmentacja domu IoT – Dom rodzinny")
+    for section in ("## Efekt segmentacji", "## Strefy", "## Urządzenia", "## Ścieżki ataku po segmentacji",
+                    "## Wyjątki przepływów", "## Rekomendacje", "## Założenia"):
+        assert section in md
+    assert "| tv | Salon | Smart TV | 5,35 | 8 | S3 | R4 |" in md
 
 
 def test_nftables_contains_exceptions(ref):
@@ -44,26 +34,30 @@ def test_nftables_contains_exceptions(ref):
 
 
 def test_json_roundtrip(ref):
-    an = analyze(ref, with_verification=True)
+    an = analyze(ref)
     data = json.loads(to_json(an))
-    assert data["assignment"] == an.assignment
-    assert data["kpis"]["exceptions"] == an.kpis.exceptions
-    assert data["verification"]["differing"] == []
+    assert data["summary"] == an.summary()
+    assert data["zones"] == ["S1", "S2", "S3"]
     tv = next(d for d in data["devices"] if d["id"] == "tv")
-    assert tv["zone"] == "S2" and sorted(tv["reachable"]) == ["kamera_ogrod", "kamera_wejscie", "nas"]
+    assert (tv["zone"], tv["rule"], tv["weak"], tv["valuable"]) == ("S3", "R4", True, True)
+    assert ["pralka", "tv"] in data["paths"]["segmented"]["pairs"]
+    assert len(data["exceptions"]) == data["summary"]["exceptions"]
 
 
 def test_explain(ref):
     an = analyze(ref)
     ex = an.explain("niania")
-    assert ex["zone"] == "S3"
+    assert (ex["zone"], ex["rule"]) == ("S3", "R4")
     assert len(ex["criteria"]) == 6
     assert any(c["provenance"] == "unknown" and c["points"] == 0 for c in ex["criteria"])
-    assert sum(a["chosen"] for a in ex["alternatives"]) == 1
-    assert ex["s1_blocked_by"] == ["niania"]
+    assert ex["weak"] and ex["valuable"] and ex["core_reach"]
+    assert set(ex["attackers"]) == {"tv", "pralka", "zarowka_ogrod", "zarowka_sypialnia", "zarowka_gabinet"}
+    lock = an.explain("zamek")
+    assert lock["attackers"] == [] and lock["attackers_flat"] == 6   # S1 bez słabych urządzeń
     lamp = an.explain("lampa_salon")
-    assert lamp["zone_inherited_from_hub"] and lamp["zone"] == an.assignment["hub"]
-    assert an.explain("nas")["core"] is True
+    assert lamp["rule"] == "R1" and lamp["zone"] == an.devices["hub"].zone
+    nas = an.explain("nas")
+    assert nas["core"] is True and "tv" in nas["weak_with_core_reach"]
 
 
 def test_explain_sources():
@@ -87,9 +81,9 @@ def test_deterministic_outputs(ref):
 
 
 def test_cli(capsys):
-    assert main([str(SCENARIOS / "dom_rodzinny.yaml"), "--format", "csv"]) == 0
+    assert main([str(SCENARIOS / "dom_rodzinny.yaml"), "--format", "nft", "--networks", "2"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("urzadzenie;")
+    assert out.startswith("# Strefy: C=vlan10, S1=vlan20, S3=vlan40")
 
 
 def test_cli_reports_schema_errors(tmp_path, capsys):

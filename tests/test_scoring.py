@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from engine.schema import Provenance
-from engine.scoring import consequence, effective_value, exposure, intrinsic_risk, trust_score
+from engine.scoring import consequence, effective_value, needs_cloud, trust_score
 
 from .helpers import ARCHETYPES, scenario
 
@@ -37,20 +37,11 @@ def test_unknown_takes_worst_value():
     assert row.points == 0 and row.provenance is Provenance.UNKNOWN
 
 
-def test_confidence_counts_declared_and_tested():
-    scn, d = _one("cheap_cam")
-    assert trust_score(scn, d).confidence == 0
+def test_tested_override_replaces_archetype_value():
     scn, d = _one("cheap_cam", overrides={"enc": "tls", "upd": "auto"})
     ts = trust_score(scn, d)
-    assert ts.confidence == pytest.approx(0.4)
     assert ts.Z == pytest.approx(0.3 + 0.2 * 9 + 0.2 * 9)
-
-
-def test_z_delta_is_clamped():
-    scn, d = _one("cheap_cam")
-    assert trust_score(scn, d, -1).Z == 0
-    scn, d = _one("lock")
-    assert trust_score(scn, d, 5).Z == 10
+    assert {r.criterion: r.provenance for r in ts.criteria}["enc"] is Provenance.TESTED
 
 
 def test_consequence_is_max_capability():
@@ -59,16 +50,11 @@ def test_consequence_is_max_capability():
     assert consequence(scn, ARCHETYPES["cheap_cam"]) == 9
 
 
-def test_intrinsic_risk_formula():
-    scn, _ = _one("tv")
-    assert intrinsic_risk(scn, 5.0, 8) == pytest.approx((10 - 5) * (0.4 + 0.06 * 8))
-
-
 @pytest.mark.parametrize(
-    "archetype, remote, E",
-    [("cheap_cam", "relay", 1.0), ("cheap_cam", "none", 1.0), ("lock", "relay", 1.0), ("lock", "vpn", 0.55),
-     ("lock", "none", 0.35), ("zb_bulb", "relay", 0.35)],
+    "archetype, remote, cloud",
+    [("cheap_cam", "relay", True), ("cheap_cam", "none", True), ("lock", "relay", True), ("lock", "vpn", False),
+     ("lock", "none", False), ("hub", "none", False)],
 )
-def test_exposure(archetype, remote, E):
+def test_needs_cloud(archetype, remote, cloud):
     scn, d = _one(archetype, remote=remote)
-    assert exposure(scn, d) == E
+    assert needs_cloud(ARCHETYPES[archetype], d) is cloud

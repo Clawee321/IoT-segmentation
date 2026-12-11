@@ -1,13 +1,12 @@
 # Mieszkanie z rozbudowaną siecią Zigbee – hub jako punkt koncentracji (dwie sieci IoT: S1 i S3, bez S2).
 #
-# Problem: hub i jego urządzenia Zigbee tworzą jedną jednostkę izolacji (Zigbee dziedziczy strefę huba), więc
-# hub skupia funkcje wielu urządzeń (duże ΣK) i jest celem o dużym wpływie I. Hub ma dostęp zdalny przez chmurę
-# (E = 1). Jeden czujnik starszej generacji ma ocenę poniżej progu S1 – a hub może trafić do S1 tylko wtedy,
-# gdy wszystkie jego urządzenia Zigbee spełniają próg (poprawka P2). Bez strefy S2 alternatywą jest kwarantanna S3,
+# Problem: hub i jego urządzenia Zigbee tworzą jedną strefę (Zigbee dziedziczy strefę huba). Hub ma dostęp zdalny
+# przez chmurę, więc o jego strefie decyduje Z – liczone jako najsłabsze ogniwo: min(Z huba, Z jego urządzeń Zigbee).
+# Jeden czujnik starszej generacji ma ocenę poniżej progu S1, więc hub z całą siecią Zigbee trafia do kwarantanny S3,
 # gdzie aplikacja lokalna huba wymaga wyjątku z Rdzenia.
 #
 # UWAGA: `overrides` czujnika starszej generacji to HIPOTETYCZNY wynik pomiaru (brak aktualizacji OTA i kontaktu
-# do zgłaszania podatności), wpisany, by pokazać działanie poprawki P2. Nie są to dane z rzeczywistych testów.
+# do zgłaszania podatności), wpisany, by pokazać regułę najsłabszego ogniwa. Nie są to dane z rzeczywistych testów.
 # Urządzenia to archetypy z data/archetypes.yaml, nie konkretne produkty.
 
 name: Mieszkanie z rozbudowanym Zigbee – dwie sieci IoT
@@ -15,7 +14,6 @@ rubric: ../data/rubric.yaml
 archetypes: ../data/archetypes.yaml
 
 settings:
-  lambda: 1.0
   iot_networks: 2
 
 rooms:

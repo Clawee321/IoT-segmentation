@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from engine import (
-    Analysis, ModelOptions, Scenario, SchemaError, analyze, build_scenario, load_archetypes, load_rubric,
-    load_scenario, merge_scenario, to_csv, to_dict, to_json, to_markdown, to_nftables,
+    Analysis, Scenario, SchemaError, analyze, build_scenario, load_archetypes, load_rubric, load_scenario,
+    merge_scenario, to_dict, to_json, to_markdown, to_nftables,
 )
-from engine import experiments as ex
+from engine.rules import RULES
 from engine.schema import Archetype, Rubric, Sourced
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +24,6 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 MEDIA_TYPES = {
     "json": "application/json",
     "md": "text/markdown; charset=utf-8",
-    "csv": "text/csv; charset=utf-8",
     "nft": "text/plain; charset=utf-8",
 }
 
@@ -50,7 +49,6 @@ def _sourced(s: Sourced) -> dict[str, Any]:
 
 
 def rubric_to_dict(rub: Rubric) -> dict[str, Any]:
-    m = rub.model
     return {
         "criteria": {
             k: {
@@ -67,15 +65,9 @@ def rubric_to_dict(rub: Rubric) -> dict[str, Any]:
             k: {"label": c.label, "points": c.points, "source": c.source} for k, c in rub.capabilities.items()
         },
         "s1_gate": _sourced(rub.s1_gate),
-        "model": {
-            "risk_base": _sourced(m.risk_base),
-            "risk_k_slope": _sourced(m.risk_k_slope),
-            "exposure": {k: _sourced(v) for k, v in m.exposure.items()},
-            "impact_k_divisor": _sourced(m.impact_k_divisor),
-            "impact_cap": _sourced(m.impact_cap),
-            "impact_core_bonus": _sourced(m.impact_core_bonus),
-            "options": dict(m.options.__dict__),
-        },
+        "target_threshold": _sourced(rub.target_threshold),
+        "near_gate_margin": _sourced(rub.near_gate_margin),
+        "rules": dict(RULES),
         "zones": {
             k: {"label": z.label, "vlan": z.vlan, "iot": z.iot, "description": z.description, "allows": dict(z.allows)}
             for k, z in rub.zones.items()
@@ -149,7 +141,7 @@ def scenario_to_raw(scn: Scenario) -> dict[str, Any]:
         devices.append(item)
     return {
         "name": scn.name,
-        "settings": {"lambda": scn.settings.lam, "iot_networks": scn.settings.iot_networks},
+        "settings": {"iot_networks": scn.settings.iot_networks},
         "rooms": dict(scn.rooms),
         "devices": devices,
     }
@@ -159,18 +151,13 @@ def scenario_info(name: str, scn: Scenario) -> dict[str, Any]:
     iot = sum(1 for d in scn.devices if not scn.arch(d).core)
     return {
         "id": name, "name": scn.name, "devices": len(scn.devices), "iot_devices": iot,
-        "rooms": len(scn.rooms), "settings": {"lambda": scn.settings.lam, "iot_networks": scn.settings.iot_networks},
+        "rooms": len(scn.rooms), "settings": {"iot_networks": scn.settings.iot_networks},
     }
 
 
-def apply_options(scn: Scenario, *, lam: float | None = None, networks: int | None = None,
-                  prototype_compat: bool = False) -> Scenario:
-    """Nadpisania jak w CLI: --lam, --networks, --prototype-compat."""
-    if lam is not None or networks is not None:
-        scn = scn.with_settings(lam=lam, iot_networks=networks)
-    if prototype_compat:
-        scn = scn.with_options(ModelOptions.prototype())
-    return scn
+def apply_options(scn: Scenario, *, networks: int | None = None) -> Scenario:
+    """Nadpisanie jak w CLI: --networks."""
+    return scn.with_settings(iot_networks=networks)
 
 
 # ---------------------------------------------------------------------------
@@ -194,43 +181,15 @@ def analysis_payload(an: Analysis, *, explain: bool = False) -> dict[str, Any]:
 
 
 def render_analysis(an: Analysis, fmt: str) -> str:
-    return {"json": to_json, "md": to_markdown, "csv": to_csv, "nft": to_nftables}[fmt](an)
+    return {"json": to_json, "md": to_markdown, "nft": to_nftables}[fmt](an)
 
 
-def run_analysis(scn: Scenario, *, verify: bool = False, sensitivity: bool = False) -> Analysis:
-    return analyze(scn, with_sensitivity=sensitivity, with_verification=verify)
-
-
-def parameters_list(scn: Scenario) -> list[dict[str, Any]]:
-    return [
-        {"name": p.name, "label": p.label, "group": p.group, "value": p.value(scn), "direction": p.direction,
-         "mode": p.mode, "lo": p.lo, "hi": p.hi}
-        for p in ex.parameters(scn).values()
-    ]
-
-
-def run_sweep(scn: Scenario, param: str, values: list[float] | None, refine: bool) -> ex.Sweep:
-    if values is not None and not values:
-        raise SchemaError(["values: podaj co najmniej jedną wartość albo pomiń pole (domyślna siatka)"])
-    return ex.sweep(scn, param, values, refine=refine)
-
-
-def run_summary(scn: Scenario, params: list[str] | None) -> ex.Summary:
-    if params is not None:
-        for name in params:
-            ex.get_param(scn, name)   # nieznana nazwa → SchemaError z listą dostępnych
-    return ex.summary(scn, params)
-
-
-def render_experiment(obj: ex.Sweep | ex.Summary, fmt: str) -> str | dict[str, Any]:
-    if isinstance(obj, ex.Sweep):
-        return {"json": ex.sweep_to_dict, "md": ex.sweep_to_markdown, "csv": ex.sweep_to_csv}[fmt](obj)
-    return {"json": ex.summary_to_dict, "md": ex.summary_to_markdown, "csv": ex.summary_to_csv}[fmt](obj)
+def run_analysis(scn: Scenario) -> Analysis:
+    return analyze(scn)
 
 
 __all__ = [
     "MEDIA_TYPES", "NotFound", "ScenarioStore", "SCENARIOS_DIR", "analysis_payload", "apply_options",
-    "archetype_to_dict", "default_data", "explain_device", "parameters_list", "render_analysis",
-    "render_experiment", "rubric_to_dict", "run_analysis", "run_summary", "run_sweep", "scenario_info",
-    "scenario_to_raw",
+    "archetype_to_dict", "default_data", "explain_device", "render_analysis", "rubric_to_dict", "run_analysis",
+    "scenario_info", "scenario_to_raw",
 ]

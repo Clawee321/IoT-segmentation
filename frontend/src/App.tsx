@@ -1,28 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  ArrowLeftRight, BookOpen, Cpu, ExternalLink, House, LayoutDashboard, Menu, Pin, PinOff, SlidersHorizontal, Undo2, X,
-} from 'lucide-react';
-import {
-  boot, clearSnapshot, dismissToast, ensureParams, setCompat, setSetting, takeSnapshot, undo, useStore,
-} from './state/store';
+import { ExternalLink, House, LayoutDashboard, Menu, Undo2, X } from 'lucide-react';
+import { boot, dismissToast, setNetworks, undo, useStore } from './state/store';
 import { href, useRoute, type Page } from './state/route';
-import { Alert, Button, Checkbox, ErrorList, Select, Spinner, cx } from './components/ui';
+import { Alert, Button, ErrorList, Select, Spinner, cx } from './components/ui';
 import { DevicePanel } from './views/DevicePanel';
-import { Overview } from './views/Overview';
-import { Devices } from './views/Devices';
-import { Flows } from './views/Flows';
-import { Sensitivity } from './views/Sensitivity';
-import { ModelView } from './views/Model';
-import { ScenarioView } from './views/Scenario';
-import { num } from './lib/format';
+import { Result } from './views/Result';
+import { Home } from './views/Home';
 
 const NAV: { page: Page; label: string; icon: ReactNode; hint: string }[] = [
-  { page: 'przeglad', label: 'Przegląd', icon: <LayoutDashboard size={18} />, hint: 'wynik segmentacji' },
-  { page: 'urzadzenia', label: 'Urządzenia', icon: <Cpu size={18} />, hint: 'ocena, strefy, edycja' },
-  { page: 'przeplywy', label: 'Przepływy i reguły', icon: <ArrowLeftRight size={18} />, hint: 'wyjątki, eksport' },
-  { page: 'wrazliwosc', label: 'Wrażliwość', icon: <SlidersHorizontal size={18} />, hint: 'parametry modelu' },
-  { page: 'model', label: 'Model oceny', icon: <BookOpen size={18} />, hint: 'rubryka, archetypy' },
-  { page: 'scenariusz', label: 'Scenariusz', icon: <House size={18} />, hint: 'dom, pomieszczenia, pliki' },
+  { page: 'wynik', label: 'Wynik', icon: <LayoutDashboard size={18} />, hint: 'strefy i ścieżki ataku' },
+  { page: 'dom', label: 'Dom', icon: <House size={18} />, hint: 'urządzenia i scenariusze' },
 ];
 
 export function App() {
@@ -33,7 +20,6 @@ export function App() {
 
   useEffect(() => { void boot(); }, []);
   useEffect(() => { setMenu(false); }, [route.page]);
-  useEffect(() => { if (bootState === 'ready' && route.page === 'wrazliwosc') void ensureParams(); }, [bootState, route.page]);
 
   if (bootState === 'loading') {
     return <div className="grid h-screen place-items-center text-muted"><span className="flex items-center gap-2"><Spinner />Wczytywanie danych frameworku…</span></div>;
@@ -49,10 +35,7 @@ export function App() {
     );
   }
 
-  const page = {
-    przeglad: <Overview />, urzadzenia: <Devices />, przeplywy: <Flows />, wrazliwosc: <Sensitivity />,
-    model: <ModelView />, scenariusz: <ScenarioView />,
-  }[route.page];
+  const page = { wynik: <Result />, dom: <Home /> }[route.page];
 
   return (
     <div className="min-h-screen lg:pl-72">
@@ -103,7 +86,7 @@ function Sidebar({ current, onClose }: { current: Page; onClose: () => void }) {
           <X size={18} />
         </button>
       </div>
-      <a href={href('scenariusz')} className="mx-3 mb-3 block rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 hover:border-muted/40">
+      <a href={href('dom')} className="mx-3 mb-3 block rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 hover:border-muted/40">
         <p className="text-[12px] text-muted">Analizowany dom</p>
         <p className="truncate text-sm font-medium" title={scn.name}>{scn.name || 'Scenariusz bez nazwy'}</p>
         <p className="text-[12px] text-muted">
@@ -131,32 +114,14 @@ function Sidebar({ current, onClose }: { current: Page; onClose: () => void }) {
 }
 
 function AnalysisSettings() {
-  const settings = useStore(s => s.scn.settings);
   const networks = useStore(s => s.rubric!.networks);
-  const compat = useStore(s => s.compat);
-  const lambda = settings?.lambda ?? 1;
-  const nets = String(settings?.iot_networks ?? 3);
-  const [lam, setLam] = useState(lambda);
-  useEffect(() => setLam(lambda), [lambda]);
-  const commitLam = () => { if (lam !== lambda) setSetting('lambda', lam); };
-
+  const nets = useStore(s => String(s.scn.settings?.iot_networks ?? 3));
   return (
-    <div className="space-y-4">
-      <p className="text-[12px] font-semibold tracking-wide text-muted uppercase">Ustawienia analizy</p>
-      <div>
-        <label htmlFor="lam" className="flex items-baseline justify-between text-[13px] font-medium">
-          <span>Waga wyjątków λ</span><span className="num">{num(lam)}</span>
-        </label>
-        <input id="lam" type="range" min={0} max={3} step={0.1} value={lam} className="mt-1 w-full"
-          onChange={e => setLam(+e.target.value)} onPointerUp={commitLam} onKeyUp={commitLam} onBlur={commitLam} />
-        <div className="flex justify-between text-[11.5px] text-muted"><span>więcej izolacji</span><span>mniej wyjątków</span></div>
-      </div>
-      <div>
-        <label htmlFor="nets" className="mb-1 block text-[13px] font-medium">Sieci IoT na routerze</label>
-        <Select id="nets" value={nets} onChange={v => setSetting('iot_networks', +v)}
-          options={Object.entries(networks).sort((a, b) => +b[0] - +a[0]).map(([n, zs]) => ({ value: n, label: `${n} (${zs.join(', ')})` }))} />
-      </div>
-      <Checkbox checked={compat} onChange={setCompat} hint="wyłącza poprawki P1–P5 silnika">Zgodność z prototypem</Checkbox>
+    <div>
+      <label htmlFor="nets" className="mb-1 block text-[13px] font-medium">Sieci IoT na routerze</label>
+      <Select id="nets" value={nets} onChange={v => setNetworks(+v)}
+        options={Object.entries(networks).sort((a, b) => +b[0] - +a[0]).map(([n, zs]) => ({ value: n, label: `${n} (${zs.join(', ')})` }))} />
+      <p className="mt-1.5 text-[12px] text-muted">Ile osobnych sieci (VLAN) dla IoT obsługuje router – poza siecią domowników.</p>
     </div>
   );
 }
@@ -166,12 +131,11 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   const errors = useStore(s => s.errors);
   const res = useStore(s => s.res);
   const canUndo = useStore(s => s.history.length > 0);
-  const snap = useStore(s => s.snap);
 
   let status: ReactNode;
-  if (busy) status = <><Spinner />{busy === 'deep' ? 'Weryfikacja i wrażliwość ±1…' : 'Przeliczanie…'}</>;
+  if (busy) status = <><Spinner />Przeliczanie…</>;
   else if (errors) status = <span className="font-medium text-bad">Konfiguracja odrzucona – wynik nieaktualny</span>;
-  else if (res) status = <span className="truncate">Wynik aktualny · {res.method}</span>;
+  else if (res) status = <span className="truncate">Wynik aktualny · przydział regułami R0–R4</span>;
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-bg/85 backdrop-blur">
@@ -180,19 +144,6 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           <Menu size={20} />
         </button>
         <p role="status" aria-live="polite" className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted">{status}</p>
-        {snap ? (
-          <span className="hidden items-center gap-1 rounded-lg border border-line bg-surface py-1 pr-1 pl-2.5 text-[13px] sm:inline-flex" title={snap.label}>
-            <Pin size={14} className="text-accent" />Porównanie z wariantem A
-            <button type="button" onClick={clearSnapshot} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-ink" aria-label="Zakończ porównanie z wariantem A">
-              <PinOff size={14} />
-            </button>
-          </span>
-        ) : (
-          <Button size="sm" icon={<Pin size={14} />} onClick={takeSnapshot} disabled={!res || !!busy || !!errors}
-            title="Zapamiętaj bieżący wynik, żeby porównać z nim kolejne zmiany">
-            <span className="hidden sm:inline">Zapamiętaj jako wariant A</span><span className="sm:hidden">Wariant A</span>
-          </Button>
-        )}
         <Button size="sm" icon={<Undo2 size={14} />} onClick={undo} disabled={!canUndo} title="Cofnij ostatnią zmianę konfiguracji">Cofnij</Button>
       </div>
     </header>

@@ -1,9 +1,7 @@
-"""Ocena pojedynczego urządzenia: Z (zaufanie), K (konsekwencje), R (ryzyko wewnętrzne), E (ekspozycja).
+"""Ocena pojedynczego urządzenia: Z (zaufanie) i K (konsekwencje przejęcia).
 
 Z = Σ wᵢ·pᵢ / Σ wᵢ   (atrybut „unknown” → najgorsza wartość skali)
 K = max punktów funkcji urządzenia
-R = (10 − Z) · (risk_base + risk_k_slope · K)
-E = wartość z rubryki zależna od trybu dostępu zdalnego (chmura / VPN / brak) lub Zigbee
 """
 
 from __future__ import annotations
@@ -26,7 +24,6 @@ class CriterionScore:
 @dataclass(frozen=True)
 class TrustScore:
     Z: float
-    confidence: float   # udział wag kryteriów o pochodzeniu declared/tested
     criteria: tuple[CriterionScore, ...]
 
 
@@ -46,8 +43,8 @@ def effective_value(scn: Scenario, device: Device, criterion: str) -> str:
     return value
 
 
-def trust_score(scn: Scenario, device: Device, z_delta: float = 0.0) -> TrustScore:
-    sw = s = known = 0.0
+def trust_score(scn: Scenario, device: Device) -> TrustScore:
+    sw = s = 0.0
     rows = []
     for key, crit in scn.rubric.criteria.items():
         value, prov = attribute(scn, device, key)
@@ -56,11 +53,8 @@ def trust_score(scn: Scenario, device: Device, z_delta: float = 0.0) -> TrustSco
         w = crit.weight.value
         sw += w
         s += w * pts
-        if prov.is_known:
-            known += w
         rows.append(CriterionScore(key, value, eff, prov, pts, w))
-    z = (s / sw if sw else 0.0) + z_delta
-    return TrustScore(Z=max(0.0, min(10.0, z)), confidence=known / sw if sw else 0.0, criteria=tuple(rows))
+    return TrustScore(Z=s / sw if sw else 0.0, criteria=tuple(rows))
 
 
 def consequence(scn: Scenario, arch: Archetype) -> float:
@@ -68,23 +62,6 @@ def consequence(scn: Scenario, arch: Archetype) -> float:
     return max([0, *(caps[c].points for c in arch.capabilities)])
 
 
-def intrinsic_risk(scn: Scenario, Z: float, K: float) -> float:
-    m = scn.rubric.model
-    return (10 - Z) * (m.risk_base.value + m.risk_k_slope.value * K)
-
-
-def exposure_mode(arch: Archetype, device: Device) -> str:
-    """Klucz ekspozycji: zigbee | cloud | vpn | none."""
-    if arch.is_zigbee:
-        return "zigbee"
-    if arch.cloud == "only":
-        return "cloud"
-    return {"relay": "cloud", "vpn": "vpn", "none": "none"}.get(device.remote, "cloud")
-
-
-def exposure(scn: Scenario, device: Device) -> float:
-    return scn.rubric.model.exposure[exposure_mode(scn.arch(device), device)].value
-
-
-def confidence_label(conf: float) -> str:
-    return "wysoka" if conf >= 0.6 else "średnia" if conf >= 0.3 else "niska"
+def needs_cloud(arch: Archetype, device: Device) -> bool:
+    """Czy urządzenie potrzebuje chmury producenta: funkcje tylko w chmurze albo dostęp zdalny przez chmurę."""
+    return arch.cloud == "only" or (arch.cloud == "hybrid" and device.remote == "relay")

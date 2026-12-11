@@ -10,13 +10,6 @@ export const num = (x: number | null | undefined, d = 1): string =>
 export const val = (x: number | null | undefined): string =>
   isNum(x) ? String(+x.toPrecision(5)).replace('.', ',').replace('-', '−') : '–';
 
-/** Liczba całkowita z separatorem tysięcy. */
-export const int = (x: number | null | undefined): string => (isNum(x) ? x.toLocaleString('pl-PL') : '–');
-
-/** Różnica ze znakiem: +1,2 / −3,0 / ±0,0. */
-export const signed = (x: number, d = 1): string =>
-  (x > 1e-9 ? '+' : x < -1e-9 ? '−' : '±') + Math.abs(x).toFixed(d).replace('.', ',');
-
 /** Odmiana liczebnika: plural(2, 'wyjątek', 'wyjątki', 'wyjątków') → 'wyjątki'. */
 export function plural(n: number, one: string, few: string, many: string): string {
   if (n === 1) return one;
@@ -26,9 +19,6 @@ export function plural(n: number, one: string, few: string, many: string): strin
 
 /** Identyfikator urządzenia do wyświetlenia: kamera_wejscie → kamera wejscie. */
 export const label = (id: string): string => id.replace(/_/g, ' ');
-
-/** Czy źródło oznacza wartość nieskalibrowaną (ZAŁOŻENIE). */
-export const isAssumption = (source: string | null | undefined): boolean => /ZAŁOŻENIE/.test(source ?? '');
 
 /** Nazwa pliku z nazwy scenariusza: „Dom z 7 pomieszczeniami” → dom_z_7_pomieszczeniami. */
 export function slug(s: string | null | undefined): string {

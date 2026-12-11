@@ -71,3 +71,14 @@ export function FlowStatusBadge({ status, full }: { status: FlowStatus; full?: b
   const Icon = status === 'dozwolony' ? Check : status === 'wyjątek' ? CircleAlert : Minus;
   return <Badge tone={s.tone} title={s.label}><Icon size={12} />{full ? s.label : s.short}</Badge>;
 }
+
+/** Kod reguły przydziału (R0–R4); opis reguły z rubryki w podpowiedzi. */
+export function RuleBadge({ rule }: { rule: string }) {
+  const rules = useStore(s => s.rubric?.rules);
+  return (
+    <span title={rules?.[rule] ?? rule}
+      className="inline-flex shrink-0 items-center rounded border border-line bg-surface-2 px-1 font-mono text-[11.5px] text-muted">
+      {rule}
+    </span>
+  );
+}

@@ -13,10 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Remote = Literal["relay", "vpn", "none"]
-AnalysisFormat = Literal["json", "md", "csv", "nft"]
-ExperimentFormat = Literal["json", "md", "csv"]
-
-MAX_SWEEP_VALUES = 200
+AnalysisFormat = Literal["json", "md", "nft"]
 
 
 class _Strict(BaseModel):
@@ -28,7 +25,6 @@ class _Strict(BaseModel):
 
 
 class SettingsIn(_Strict):
-    lam: float | None = Field(None, alias="lambda", description="waga tarcia λ w J = Σ R_efekt + λ · liczba wyjątków")
     iot_networks: int | None = Field(None, description="liczba sieci IoT na routerze (zgodnie z rubryką: 1–3)")
 
 
@@ -72,7 +68,7 @@ class ScenarioIn(_Strict):
                 {"extends": "dom_rodzinny", "modify_devices": {"kamera_ogrod": {"remote": "vpn", "local": True}}},
                 {
                     "name": "Kawalerka",
-                    "settings": {"lambda": 1.0, "iot_networks": 2},
+                    "settings": {"iot_networks": 2},
                     "rooms": {"pok": "Pokój"},
                     "devices": [
                         {"id": "telefon", "archetype": "pc", "room": "pok"},
@@ -104,30 +100,8 @@ class ScenarioIn(_Strict):
 
 class ScenarioOptions(_Strict):
     scenario: ScenarioIn
-    lam: float | None = Field(None, description="λ – nadpisuje settings scenariusza (jak --lam w CLI)")
     networks: int | None = Field(None, description="liczba sieci IoT – nadpisuje settings (jak --networks)")
-    prototype_compat: bool = Field(False, description="wyłącz poprawki P1–P5 – zachowanie 1:1 z prototypem")
 
 
 class AnalyzeRequest(ScenarioOptions):
-    verify: bool = Field(False, description="sprawdź przydział pełnym przeszukaniem")
-    sensitivity: bool = Field(False, description="wrażliwość przydziału na Z ± 1")
     explain: bool = Field(False, description="dołącz uzasadnienia wszystkich urządzeń (tylko format json)")
-
-
-class ExplainRequest(ScenarioOptions):
-    sensitivity: bool = Field(False, description="dołącz wrażliwość przydziału na Z ± 1")
-
-
-class SweepRequest(ScenarioOptions):
-    param: str = Field(description="nazwa parametru z GET /api/parameters, np. risk_k_slope")
-    values: list[float] | None = Field(
-        None, max_length=MAX_SWEEP_VALUES, description="wartości parametru; brak = domyślna siatka"
-    )
-    refine: bool = Field(True, description="zawężaj progi zmiany przydziału bisekcją")
-
-
-class SummaryRequest(ScenarioOptions):
-    params: list[str] | None = Field(
-        None, min_length=1, description="nazwy parametrów; brak = wszystkie (dla dom_rodzinny ok. 45 s)"
-    )

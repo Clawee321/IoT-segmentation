@@ -1,21 +1,12 @@
 /* Stan interfejsu: konfiguracja domu (scenariusz) i ostatni wynik z API.
  *
  * Frontend przechowuje i edytuje tylko konfigurację – scenariusz w formacie pliku YAML. Po każdej zmianie
- * wysyła go w całości do POST /api/analyze; wyniki (liczby, strefy, uzasadnienia) pochodzą wyłącznie z API.
+ * wysyła go w całości do POST /api/analyze; wyniki (strefy, uzasadnienia, ścieżki ataku) pochodzą wyłącznie z API.
  */
 import { useSyncExternalStore } from 'react';
-import { api, errorMessages, type ExportFormat, type RunOptions } from '../api/client';
-import type {
-  AnalysisResult, Archetype, Kpis, Parameter, Rubric, ScenarioConfig, ScenarioInfo, SummaryResult, SweepResult,
-} from '../api/types';
-import { num, slug } from '../lib/format';
-import { parseValues } from '../lib/values';
-
-export interface Snapshot {
-  label: string;
-  kpis: Kpis;
-  per: Record<string, { zone: string; r: number }>;
-}
+import { api, errorMessages, type ExportFormat } from '../api/client';
+import type { AnalysisResult, Archetype, Rubric, ScenarioConfig, ScenarioInfo } from '../api/types';
+import { slug } from '../lib/format';
 
 interface HistoryEntry {
   baseId: string;
@@ -39,39 +30,25 @@ export interface State {
   baseId: string;
   scn: ScenarioConfig;
   dirty: boolean;
-  compat: boolean;
-  /** Numer wersji konfiguracji – rośnie przy każdej zmianie (unieważnia wyniki eksperymentów). */
+  /** Numer wersji konfiguracji – rośnie przy każdej zmianie. */
   rev: number;
   history: HistoryEntry[];
-  snap: Snapshot | null;
 
   res: AnalysisResult | null;
   resRev: number;
-  deep: boolean;
-  busy: null | 'calc' | 'deep';
+  busy: boolean;
   errors: string[] | null;
-
-  params: Parameter[] | null;
-  paramsFor: string | null;
-  sweepParam: string;
-  sweepValues: string;
-  sweepRefine: boolean;
-  sweep: { res: SweepResult | null; rev: number; busy: boolean; err: string[] | null };
-  summary: { res: SummaryResult | null; rev: number; busy: boolean; err: string[] | null };
 
   toasts: Toast[];
 }
 
-const STORAGE_KEY = 'iot-seg-ui-v2';
+const STORAGE_KEY = 'iot-seg-ui-v3';
 const HISTORY_LIMIT = 50;
 
 const initial: State = {
   boot: 'loading', bootError: [], rubric: null, archetypes: {}, scenarios: [],
-  baseId: 'dom_rodzinny', scn: { rooms: {}, devices: [] }, dirty: false, compat: false, rev: 0, history: [], snap: null,
-  res: null, resRev: -1, deep: false, busy: null, errors: null,
-  params: null, paramsFor: null, sweepParam: '', sweepValues: '', sweepRefine: true,
-  sweep: { res: null, rev: -1, busy: false, err: null },
-  summary: { res: null, rev: -1, busy: false, err: null },
+  baseId: 'dom_rodzinny', scn: { rooms: {}, devices: [] }, dirty: false, rev: 0, history: [],
+  res: null, resRev: -1, busy: false, errors: null,
   toasts: [],
 };
 
@@ -106,8 +83,8 @@ export function useStore<T>(selector: (s: State) => T): T {
 
 function persist(): void {
   try {
-    const { baseId, scn, compat, dirty, snap, sweepParam } = state;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ baseId, scn, compat, dirty, snap, sweepParam }));
+    const { baseId, scn, dirty } = state;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ baseId, scn, dirty }));
   } catch {
     /* brak localStorage – stan tylko w pamięci */
   }
@@ -139,30 +116,28 @@ export const dismissToast = (id: number): void => set(s => ({ toasts: s.toasts.f
 // Analiza (zawsze przez API)
 // ---------------------------------------------------------------------------
 
-const runOptions = (): RunOptions => ({ scenario: state.scn, prototype_compat: state.compat });
-
 let timer: ReturnType<typeof setTimeout> | undefined;
 let controller: AbortController | null = null;
 
 /** Przeliczenie wyniku po zmianie konfiguracji (z opóźnieniem, żeby nie wysyłać żądania przy każdym kliknięciu). */
-export function scheduleAnalysis(deep = false): void {
+export function scheduleAnalysis(): void {
   clearTimeout(timer);
-  set({ busy: deep ? 'deep' : 'calc' });
-  timer = setTimeout(() => void runAnalysis(deep), deep ? 0 : 200);
+  set({ busy: true });
+  timer = setTimeout(() => void runAnalysis(), 150);
 }
 
-async function runAnalysis(deep: boolean): Promise<void> {
+async function runAnalysis(): Promise<void> {
   controller?.abort();
   const ctl = new AbortController();
   controller = ctl;
   const rev = state.rev;
   try {
-    const res = await api.analyze(runOptions(), deep, ctl.signal);
+    const res = await api.analyze(state.scn, ctl.signal);
     if (ctl.signal.aborted) return;
-    set({ res, resRev: rev, deep, errors: null, busy: null });
+    set({ res, resRev: rev, errors: null, busy: false });
   } catch (e) {
     if (ctl.signal.aborted) return;
-    set({ errors: errorMessages(e), busy: null });
+    set({ errors: errorMessages(e), busy: false });
   }
 }
 
@@ -189,14 +164,10 @@ export function editScenario(fn: (draft: ScenarioConfig) => void): void {
   commit({ scn: draft, dirty: true });
 }
 
-export function setSetting(key: 'lambda' | 'iot_networks', value: number): void {
+export function setNetworks(value: number): void {
   editScenario(s => {
-    s.settings = { ...(s.settings || {}), [key]: value };
+    s.settings = { ...(s.settings || {}), iot_networks: value };
   });
-}
-
-export function setCompat(compat: boolean): void {
-  commit({ compat }, false);
 }
 
 export function undo(): void {
@@ -210,7 +181,6 @@ export async function loadBuiltin(id: string): Promise<void> {
   try {
     const { warnings: _w, ...scn } = await api.scenario(id);
     commit({ baseId: id, scn, dirty: false });
-    void ensureParams();
   } catch (e) {
     toast(errorMessages(e).join(' · '), 'error');
   }
@@ -237,41 +207,12 @@ export async function importScenarioFile(file: File): Promise<void> {
     devices: obj.devices as ScenarioConfig['devices'],
   };
   try {
-    await api.validate({ scenario: scn, prototype_compat: state.compat });
+    await api.validate(scn);
   } catch (e) {
     return toast('Silnik odrzucił scenariusz: ' + errorMessages(e).join(' · '), 'error');
   }
   commit({ scn, dirty: true });
   toast(`Wczytano scenariusz „${scn.name}”.`);
-}
-
-// ---------------------------------------------------------------------------
-// Wariant A (porównanie)
-// ---------------------------------------------------------------------------
-
-export function variantLabel(): string {
-  const st = state.scn.settings || {};
-  return [
-    `${state.scn.name || 'scenariusz'}${state.dirty ? ' (zmieniony)' : ''}`,
-    `λ ${num(st.lambda ?? 1)}`,
-    `sieci IoT: ${st.iot_networks ?? 3}`,
-    ...(state.compat ? ['zgodność z prototypem'] : []),
-  ].join(' · ');
-}
-
-export function takeSnapshot(): void {
-  const res = state.res;
-  if (!res) return;
-  const per: Snapshot['per'] = {};
-  for (const d of res.devices) if (!d.core && d.r != null) per[d.id] = { zone: d.zone, r: d.r };
-  set({ snap: { label: variantLabel(), kpis: res.kpis, per } });
-  persist();
-  toast('Zapamiętano bieżący wynik jako wariant A. Zmień konfigurację, aby zobaczyć różnice.');
-}
-
-export function clearSnapshot(): void {
-  set({ snap: null });
-  persist();
 }
 
 // ---------------------------------------------------------------------------
@@ -292,13 +233,11 @@ export function exportScenario(): void {
   toast('Zapisano scenariusz (JSON jest też poprawnym YAML – plik działa w CLI: python -m engine plik.json).');
 }
 
-const MIME: Record<ExportFormat, string> = {
-  md: 'text/markdown', csv: 'text/csv', nft: 'text/plain', json: 'application/json',
-};
+const MIME: Record<ExportFormat, string> = { md: 'text/markdown', nft: 'text/plain', json: 'application/json' };
 
 export async function exportAnalysis(format: ExportFormat): Promise<void> {
   try {
-    const out = await api.exportAnalysis(runOptions(), format);
+    const out = await api.exportAnalysis(state.scn, format);
     const text = typeof out === 'string' ? out : JSON.stringify(out, null, 2);
     saveFile(`${slug(state.scn.name)}.${format}`, text, `${MIME[format]};charset=utf-8`);
   } catch (e) {
@@ -308,62 +247,10 @@ export async function exportAnalysis(format: ExportFormat): Promise<void> {
 
 export async function fetchNftables(): Promise<string | null> {
   try {
-    return (await api.exportAnalysis(runOptions(), 'nft')) as string;
+    return (await api.exportAnalysis(state.scn, 'nft')) as string;
   } catch (e) {
     toast(errorMessages(e).join(' · '), 'error');
     return null;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Wrażliwość
-// ---------------------------------------------------------------------------
-
-export async function ensureParams(): Promise<void> {
-  if (state.params && state.paramsFor === state.baseId) return;
-  const baseId = state.baseId;
-  try {
-    const params = await api.parameters(baseId);
-    set(s => ({
-      params, paramsFor: baseId,
-      sweepParam: params.some(p => p.name === s.sweepParam) ? s.sweepParam : (params[0]?.name ?? ''),
-    }));
-  } catch (e) {
-    set(s => ({ params: [], sweep: { ...s.sweep, err: errorMessages(e) } }));
-  }
-}
-
-export const setSweepForm = (p: Partial<Pick<State, 'sweepParam' | 'sweepValues' | 'sweepRefine'>>): void => {
-  set(p);
-  if (p.sweepParam !== undefined) persist();
-};
-
-export async function runSweep(): Promise<void> {
-  let values: number[] | null;
-  try {
-    values = parseValues(state.sweepValues);
-  } catch (e) {
-    set(s => ({ sweep: { ...s.sweep, err: [(e as Error).message] } }));
-    return;
-  }
-  const rev = state.rev;
-  set(s => ({ sweep: { ...s.sweep, busy: true, err: null } }));
-  try {
-    const res = await api.sweep(runOptions(), state.sweepParam, values, state.sweepRefine);
-    set({ sweep: { res, rev, busy: false, err: null } });
-  } catch (e) {
-    set({ sweep: { res: null, rev, busy: false, err: errorMessages(e) } });
-  }
-}
-
-export async function runSummary(): Promise<void> {
-  const rev = state.rev;
-  set(s => ({ summary: { ...s.summary, busy: true, err: null } }));
-  try {
-    const res = await api.summary(runOptions());
-    set({ summary: { res, rev, busy: false, err: null } });
-  } catch (e) {
-    set({ summary: { res: null, rev, busy: false, err: errorMessages(e) } });
   }
 }
 
@@ -377,10 +264,7 @@ export async function boot(): Promise<void> {
     set({ rubric, archetypes, scenarios });
     const saved = restore();
     if (saved && scenarios.some(s => s.id === saved.baseId)) {
-      set({
-        baseId: saved.baseId!, scn: saved.scn!, compat: !!saved.compat, dirty: !!saved.dirty,
-        snap: saved.snap ?? null, sweepParam: saved.sweepParam ?? '',
-      });
+      set({ baseId: saved.baseId!, scn: saved.scn!, dirty: !!saved.dirty });
     } else {
       const id = scenarios.some(s => s.id === 'dom_rodzinny') ? 'dom_rodzinny' : scenarios[0]?.id;
       if (!id) throw new Error('Brak scenariuszy wbudowanych w katalogu scenarios/.');

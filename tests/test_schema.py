@@ -21,7 +21,7 @@ def _write_rubric(tmp_path, mutate):
 def test_reference_loads(ref):
     assert len(ref.devices) == 20
     assert len(ref.rooms) == 7
-    assert ref.settings.lam == 1.0 and ref.settings.iot_networks == 3
+    assert ref.settings.iot_networks == 3
     assert ref.available_zones == ("S1", "S2", "S3")
 
 
@@ -32,6 +32,7 @@ def test_every_rubric_value_has_source():
         assert c.source and c.weight.source
         assert all(lv.source for lv in c.levels.values())
     assert all(cap.source for cap in rub.capabilities.values())
+    assert rub.s1_gate.is_assumption and rub.target_threshold.is_assumption and rub.near_gate_margin.is_assumption
 
 
 # Provisions oznaczone w ETSI EN 303 645 V3.1.3 jako „Void” (zastąpione wariantami A/B) – nie wolno ich cytować.
@@ -98,7 +99,7 @@ def test_missing_source_marked_as_assumption(tmp_path):
 def test_invalid_rubric_reports_all_errors(tmp_path):
     def broken(raw):
         raw["criteria"]["cred"]["scale"]["unique"]["points"] = 12
-        raw["model"]["options"]["bogus"] = True
+        raw["networks"][1] = ["S1"]          # brak strefy zapasowej S3
 
     with pytest.raises(SchemaError) as exc:
         load_rubric(_write_rubric(tmp_path, broken))
@@ -109,8 +110,6 @@ def test_provenance_mapping():
     a = ARCHETYPES["cheap_cam"]
     assert a.attributes["enc"].provenance is Provenance.UNKNOWN
     assert a.attributes["cred"].provenance is Provenance.ASSUMED
-    assert Provenance.TESTED.is_known and Provenance.DECLARED.is_known
-    assert not Provenance.ASSUMED.is_known
 
 
 def test_unknown_capability_is_error(tmp_path):
@@ -181,7 +180,7 @@ def test_variant_extends_base(tmp_path):
     assert nanny.archetype == "local_cam" and nanny.overrides == {}
     ids = [d.id for d in scn.devices]
     assert "pralka" not in ids and ids[-1] == "kamera_garaz" and len(ids) == 20
-    assert scn.name == "wariant" and scn.settings.iot_networks == 1 and scn.settings.lam == 1.0
+    assert scn.name == "wariant" and scn.settings.iot_networks == 1
 
 
 def test_variant_with_missing_device_is_error(tmp_path):
@@ -195,8 +194,12 @@ def test_with_settings_validates(ref):
     assert ref.with_settings(iot_networks=2).available_zones == ("S1", "S3")
     with pytest.raises(SchemaError):
         ref.with_settings(iot_networks=5)
-    with pytest.raises(SchemaError):
-        ref.with_settings(lam=-1)
+
+
+def test_unknown_setting_is_error():
+    raw = {"rooms": ROOMS, "settings": {"lambda": 1.0}, "devices": []}
+    with pytest.raises(SchemaError, match="lambda"):
+        build_scenario(raw, RUBRIC, ARCHETYPES)
 
 
 def test_build_scenario_from_dict():

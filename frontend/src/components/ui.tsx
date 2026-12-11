@@ -156,7 +156,7 @@ export function Badge({ children, tone = 'neutral', title }: {
 /** Oznaczenie wartości nieskalibrowanej; pełne źródło w podpowiedzi. */
 export function Assumption({ source, short }: { source?: string; short?: boolean }) {
   return (
-    <span title={source || 'Wartość bez źródła – do kalibracji (docs/model.md §9)'}
+    <span title={source || 'Wartość bez źródła – do kalibracji (docs/model.md)'}
       className="inline-flex items-center rounded border border-warn/40 bg-warn-soft px-1 text-[11px] font-semibold tracking-wide text-warn">
       {short ? 'Z' : 'ZAŁOŻENIE'}
     </span>
@@ -258,7 +258,7 @@ export function Drawer({ open, onClose, title, children, label }: {
 // Liczby
 // ---------------------------------------------------------------------------
 
-/** Kafelek z jedną wartością; `delta` – różnica względem wariantu A (już sformatowana). */
+/** Kafelek z jedną wartością; `delta` – opcjonalna różnica (już sformatowana). */
 export function Stat({ label, value, detail, delta, help }: {
   label: string; value: ReactNode; detail?: ReactNode; delta?: { text: string; better: boolean | null } | null; help?: ReactNode;
 }) {

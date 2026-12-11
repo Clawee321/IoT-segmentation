@@ -1,11 +1,8 @@
 /* Klient API. Wszystkie ścieżki /api/... używane przez frontend są w tym pliku
  * (`tests/test_frontend.py` sprawdza, że każda istnieje w API). Frontend nie liczy modelu –
- * każda liczba, strefa i uzasadnienie pochodzi z odpowiedzi API.
+ * każda strefa, liczba i uzasadnienie pochodzi z odpowiedzi API.
  */
-import type {
-  AnalysisResult, Archetype, Parameter, Rubric, ScenarioConfig, ScenarioDefinition, ScenarioInfo, SummaryResult,
-  SweepResult,
-} from './types';
+import type { AnalysisResult, Archetype, Rubric, ScenarioConfig, ScenarioDefinition, ScenarioInfo } from './types';
 
 export class ApiError extends Error {
   errors: string[];
@@ -49,33 +46,21 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, 
   return data as T;
 }
 
-/** Opcje wspólne dla analizy i eksperymentów (jak w CLI: --prototype-compat). */
-export interface RunOptions {
-  scenario: ScenarioConfig;
-  prototype_compat: boolean;
-}
-
-export type ExportFormat = 'md' | 'csv' | 'nft' | 'json';
+export type ExportFormat = 'md' | 'nft' | 'json';
 
 export const api = {
   rubric: () => request<Rubric>('GET', '/api/rubric'),
   archetypes: () => request<Record<string, Archetype>>('GET', '/api/archetypes'),
   scenarios: () => request<ScenarioInfo[]>('GET', '/api/scenarios'),
   scenario: (id: string) => request<ScenarioDefinition>('GET', `/api/scenarios/${encodeURIComponent(id)}`),
-  parameters: (baseId: string) => request<Parameter[]>('GET', `/api/parameters?scenario=${encodeURIComponent(baseId)}`),
 
-  analyze: (o: RunOptions, deep: boolean, signal?: AbortSignal) =>
-    request<AnalysisResult>('POST', '/api/analyze', { ...o, explain: true, verify: deep, sensitivity: deep }, signal),
+  analyze: (scenario: ScenarioConfig, signal?: AbortSignal) =>
+    request<AnalysisResult>('POST', '/api/analyze', { scenario, explain: true }, signal),
 
   /** Sprawdzenie konfiguracji silnikiem (import pliku) – rzuca ApiError z komunikatami silnika. */
-  validate: (o: RunOptions) => request<unknown>('POST', '/api/analyze', o),
+  validate: (scenario: ScenarioConfig) => request<unknown>('POST', '/api/analyze', { scenario }),
 
-  /** Eksport wyniku – tekst identyczny z CLI (md, csv, nft) albo JSON. */
-  exportAnalysis: (o: RunOptions, format: ExportFormat) =>
-    request<string | AnalysisResult>('POST', `/api/analyze?format=${format}`, { ...o, explain: format === 'json' }),
-
-  sweep: (o: RunOptions, param: string, values: number[] | null, refine: boolean) =>
-    request<SweepResult>('POST', '/api/sweep', { ...o, param, values, refine }),
-
-  summary: (o: RunOptions) => request<SummaryResult>('POST', '/api/sweep/summary', o),
+  /** Eksport wyniku – tekst identyczny z CLI (md, nft) albo JSON. */
+  exportAnalysis: (scenario: ScenarioConfig, format: ExportFormat) =>
+    request<string | AnalysisResult>('POST', `/api/analyze?format=${format}`, { scenario, explain: format === 'json' }),
 };

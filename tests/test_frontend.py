@@ -5,7 +5,7 @@ Frontend nie ma własnej logiki modelu – wyświetla pola odpowiedzi API. Testy
 - każda ścieżka /api/... użyta w źródłach frontendu istniała w API,
 - każde pole wymagane (bez `?`) każdego interfejsu z frontend/src/api/types.ts występowało w prawdziwej
   odpowiedzi API (zmiana struktury odpowiedzi API bez zmiany types.ts = błąd testu),
-- wartości wyliczeniowe (statusy przepływów, proweniencja) znane frontendowi pokrywały wartości z API.
+- wartości wyliczeniowe (statusy przepływów, proweniencja, reguły) znane frontendowi pokrywały wartości z API.
 """
 
 from __future__ import annotations
@@ -176,46 +176,32 @@ def test_frontend_uses_only_existing_endpoints(client):
 # Kontrakt pól: types.ts ↔ odpowiedzi API
 # ---------------------------------------------------------------------------
 
-# interfejsy sprawdzane tylko w teście z oznaczeniem slow (eksperymenty)
-SLOW_INTERFACES = {"SweepResult", "SweepParam", "SweepPoint", "SweepThreshold", "SummaryResult", "SummaryRow"}
-
-
 def test_types_contract(client, analysis):
     c = Contract()
 
     # analiza
     c.check("AnalysisResult", analysis)
-    c.check("Kpis", analysis["kpis"])
+    c.check("Summary", analysis["summary"])
     c.check("DeviceResult", analysis["devices"])
-    iot = [d for d in analysis["devices"] if not d["core"]]
-    for d in iot:   # pola opcjonalne w types.ts (brak dla zasobów Rdzenia), ale obecne dla urządzeń IoT
-        assert {"I", "r", "exceptions", "flat"} <= d.keys(), d["id"]
     c.check("Flow", [f for d in analysis["devices"] for f in d["flows"]])
-    c.check("FlatResult", [d["flat"] for d in iot])
     c.check("FlowException", analysis["exceptions"])
+    c.check("PathsComparison", analysis["paths"])
+    c.check("AttackPaths", [analysis["paths"]["flat"], analysis["paths"]["segmented"]])
     expl = analysis["explanations"]
     assert expl.keys() == {d["id"] for d in analysis["devices"]}
+    c.check("ExplanationBase", list(expl.values()))
     c.check("CoreExplanation", [x for x in expl.values() if x["core"]])
     dev_expl = [x for x in expl.values() if not x["core"]]
     c.check("DeviceExplanation", dev_expl)
     c.check("CriterionExplained", [k for x in dev_expl for k in x["criteria"]])
     c.check("FlowExplained", [f for x in dev_expl for f in x["flows"]])
-    c.check("ZoneAlternative", [a for x in dev_expl for a in x["alternatives"]])
-
-    deep = client.post("/api/analyze", json={"scenario": {"extends": REFERENCE}, "verify": True, "sensitivity": True}).json()
-    c.check("Verification", deep["verification"])
-    assert any("sensitivity" in d for d in deep["devices"])
 
     # rubryka i archetypy
     rub = client.get("/api/rubric").json()
     c.check("Rubric", rub)
     c.check("Criterion", list(rub["criteria"].values()))
     c.check("RubricLevel", [lv for cr in rub["criteria"].values() for lv in cr["levels"].values()])
-    m = rub["model"]
-    c.check("ModelCoefficients", m)
-    c.check("Exposure", m["exposure"])
-    c.check("Sourced", [rub["s1_gate"], *(m[k] for k in ("risk_base", "risk_k_slope", "impact_k_divisor", "impact_cap",
-                                                          "impact_core_bonus")), *m["exposure"].values(),
+    c.check("Sourced", [rub["s1_gate"], rub["target_threshold"], rub["near_gate_margin"],
                         *(cr["weight"] for cr in rub["criteria"].values())])
     c.check("Capability", list(rub["capabilities"].values()))
     c.check("Zone", list(rub["zones"].values()))
@@ -233,7 +219,6 @@ def test_types_contract(client, analysis):
     c.check("ScenarioConfig", definition)
     c.check("ScenarioSettings", definition["settings"])
     c.check("DeviceConfig", definition["devices"])
-    c.check("Parameter", client.get("/api/parameters").json())
 
     # błędy
     err = client.post("/api/analyze", json={"scenario": {"rooms": {"a": "A"}, "devices": [
@@ -241,7 +226,7 @@ def test_types_contract(client, analysis):
     assert err.status_code == 422
     c.check("ApiErrorBody", err.json())
 
-    unchecked = set(INTERFACES) - c.checked - SLOW_INTERFACES
+    unchecked = set(INTERFACES) - c.checked
     assert not unchecked, f"interfejsy types.ts bez sprawdzenia w tym teście: {sorted(unchecked)}"
 
 
@@ -257,6 +242,12 @@ def test_enumerations_known_to_frontend(client, analysis):
     api_prov |= {c["provenance"] for x in analysis["explanations"].values() if not x["core"] for c in x["criteria"]}
     assert api_prov <= prov and prov == {"declared", "tested", "assumed", "unknown"}
     assert parse_union(TYPES_SRC, "Remote") == {"relay", "vpn", "none"}
+    rules = parse_union(TYPES_SRC, "Rule")
+    assert {d["rule"] for d in analysis["devices"]} <= rules == set(client.get("/api/rubric").json()["rules"])
+
+
+def _zones(result: dict) -> dict[str, str]:
+    return {d["id"]: d["zone"] for d in result["devices"]}
 
 
 def test_scenario_definition_roundtrip(client, analysis):
@@ -265,12 +256,12 @@ def test_scenario_definition_roundtrip(client, analysis):
     raw.pop("warnings")
     r = client.post("/api/analyze", json={"scenario": raw, "explain": True})
     assert r.status_code == 200, r.text
-    assert r.json()["assignment"] == analysis["assignment"]
-    assert r.json()["kpis"] == analysis["kpis"]
+    assert _zones(r.json()) == _zones(analysis)
+    assert r.json()["summary"] == analysis["summary"]
 
 
 def test_frontend_edit_matches_variant_scenario(client):
-    """Edycja z panelu urządzenia (VPN + lokalnie dla kamery w ogrodzie) = wariant przez extends + modify_devices."""
+    """Edycja z widoku „Dom” (VPN + lokalnie dla kamery w ogrodzie) = wariant przez extends + modify_devices."""
     raw = client.get(f"/api/scenarios/{REFERENCE}").json()
     raw.pop("warnings")
     for d in raw["devices"]:
@@ -279,22 +270,8 @@ def test_frontend_edit_matches_variant_scenario(client):
     edited = client.post("/api/analyze", json={"scenario": raw}).json()
     ref = client.post("/api/analyze", json={"scenario": {
         "extends": REFERENCE, "modify_devices": {"kamera_ogrod": {"remote": "vpn", "local": True}}}}).json()
-    assert edited["assignment"] == ref["assignment"]
-    assert edited["kpis"]["J"] == pytest.approx(ref["kpis"]["J"])
-
-
-@pytest.mark.slow
-def test_experiments_contract(client):
-    c = Contract()
-    sw = client.post("/api/sweep", json={"scenario": {"extends": REFERENCE}, "param": "s1_gate", "values": [5, 6, 8]}).json()
-    c.check("SweepResult", sw)
-    c.check("SweepParam", sw["param"])
-    c.check("SweepPoint", sw["points"])
-    c.check("SweepThreshold", sw["thresholds"])
-    sm = client.post("/api/sweep/summary", json={"scenario": {"extends": REFERENCE}, "params": ["lambda"]}).json()
-    c.check("SummaryResult", sm)
-    c.check("SummaryRow", sm["rows"])
-    assert c.checked == SLOW_INTERFACES
+    assert _zones(edited) == _zones(ref) and edited["summary"] == ref["summary"]
+    assert _zones(edited)["kamera_ogrod"] == "S2"     # bez chmury → strefa lokalna (R2)
 
 
 def test_types_parser():

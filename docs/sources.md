@@ -2,7 +2,7 @@
 
 Stan weryfikacji: 2026-12-11. Każde odwołanie w tabelach sprawdzono z tekstem dokumentu wymienionego
 w bibliografii, chyba że kolumna „Status” mówi inaczej. Wartości liczbowe modelu (wagi, punkty,
-współczynniki) **nie** pochodzą z tych źródeł i pozostają ZAŁOŻENIEM (wrażliwość wyniku na nie: `docs/model.md` §9).
+progi) **nie** pochodzą z tych źródeł i pozostają ZAŁOŻENIEM (`docs/model.md` §6).
 
 ## 1. Bibliografia
 
@@ -35,7 +35,7 @@ Kolumna M/R: status z tabeli B.1 normy (M – obowiązkowe, R – rekomendacja; 
 | `res` działanie bez internetu | §5.9 Make systems resilient to outages | 5.9-1, 5.9-2 | R, R | grupy 5.9-1, 5.9-2 | §6.51, §6.52 | zał. I cz. I pkt 2 lit. h |
 
 Przypisanie provisions do poziomów skali (pole `note` w `data/rubric.yaml`) jest **interpretacją
-autorów** – norma nie definiuje poziomów 0–10. Status M/R może posłużyć przy kalibracji wag (analiza wrażliwości: wagi ±50% nie zmieniają przydziału scenariusza referencyjnego dom_rodzinny – `docs/model.md` §9.3, W1):
+autorów** – norma nie definiuje poziomów 0–10. Status M/R może posłużyć przy kalibracji wag:
 obecnie najniższą wagę (0,10) ma `res`, którego provisions są wyłącznie rekomendacjami (R).
 
 Przydatne dla modelu fragmenty V3.1.3 (sprawdzone):
@@ -94,7 +94,7 @@ fragmentami (`zone_policy_refs` w `data/rubric.yaml`).
 | Element modelu | IoT-A ARM | Treść |
 |---|---|---|
 | strefy jako domeny zaufania z osobną polityką | §7.7.1 (Trust Model domains) | w złożonych systemach IoT należy wyznaczyć domeny, z których każda obejmuje określony zbiór podmiotów, do których stosują się wybrane aspekty modelu zaufania |
-| wyjątek przepływu jako obejście polityki (koszt λ w J) | §7.5.2 | „for a security policy to be effective, it must ensure that there is no functionality provided by a component that would circumvent the policy and provide unauthorised access”; Security i Management to grupy funkcjonalne przekrojowe (rys. 7.11) |
+| wyjątek przepływu jako obejście polityki (wyjątek do NAS otwiera drogę do Rdzenia) | §7.5.2 | „for a security policy to be effective, it must ensure that there is no functionality provided by a component that would circumvent the policy and provide unauthorised access”; Security i Management to grupy funkcjonalne przekrojowe (rys. 7.11) |
 | Zigbee dziedziczy strefę huba; hub jako punkt egzekwowania dla sieci radiowej | §7.6.3.1, §7.7.2.1 | konfiguracja bramkowa WiFi ↔ ZigBee z translacją protokołów (rys. 7.18); bramka między domeną urządzeń ograniczonych a nieograniczonych może filtrować ruch do i od dołączonych węzłów według polityk sieci |
 | kryteria osi Z (uwierzytelnianie, szyfrowanie) jako część warstwy bezpieczeństwa | §7.5.2.6, §7.7.2 | Security FG: rejestracja klientów, autoryzacja, bezpieczna komunikacja; model bezpieczeństwa z warstwami Service / Communication / Application Security; komponenty: Authorization, Identity Management, Trust and Reputation, Authentication, key exchange and management |
 | bramka jako lokalna kotwica zaufania | §7.7.1 (Trust anchor) | kotwica zaufania może być lokalna dla podsieci, np. bramka |

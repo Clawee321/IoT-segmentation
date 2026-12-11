@@ -1,7 +1,4 @@
-"""Eksporty wyniku: Markdown, CSV, szkic reguł nftables, JSON.
-
-Markdown (część podstawowa), CSV i nftables mają format przejęty z prototypu (formatowanie liczb: engine/fmt.py).
-"""
+"""Eksporty wyniku: raport Markdown, JSON i szkic reguł nftables."""
 
 from __future__ import annotations
 
@@ -9,129 +6,82 @@ import json
 import re
 from typing import Any
 
-from .evaluate import CORE
-from .fmt import f0, f1, f2, num
-from .results import Analysis
-from .scoring import confidence_label
+from .fmt import f0, f2, num
+from .results import CORE, Analysis
+from .rules import RULES, nas_id
 
 
 def _cell(s: str) -> str:
     return str(s).replace("|", "/")
 
 
-def to_markdown(an: Analysis, extended: bool = True) -> str:
-    scn, p, e, K = an.scenario, an.problem, an.evaluation, an.kpis
+def _pct(before: int, after: int) -> str:
+    return f" (−{f0(100 * (1 - after / before))}%)" if before and after < before else ""
+
+
+def to_markdown(an: Analysis) -> str:
+    scn, rub = an.scenario, an.scenario.rubric
+    S = an.summary()
     rows = []
-    for d in an.sorted_iot():
-        m, r = p.metrics[d.id], e.per[d.id]
+    for r in an.iot():
+        a = r.assignment
+        flag = " ⚠ blisko progu" if a.near_gate else ""
         rows.append(
-            f"| {_cell(d.label)} | {scn.rooms[d.room]} | {_cell(scn.arch(d).name)} | {f1(m.Z)} | {num(m.K)} | "
-            f"{f2(m.E)} | {f1(m.R)} | {f2(r.I)} | {f1(r.r)} | {e.zone_of[d.id]}{' (hub)' if m.zigbee else ''} | "
-            f"{confidence_label(m.confidence)} |"
+            f"| {_cell(r.device.label)} | {scn.rooms[r.device.room]} | {_cell(r.arch.name)} | {f2(r.Z or 0)} | "
+            f"{num(r.K)} | {r.zone} | {a.rule} | {_cell(a.reason)}{flag} |"
         )
+    zones = [
+        f"- **{an.zone_label(z)}**: " + (", ".join(r.device.label for r in an.members(z)) or "pusta")
+        for z in (CORE, *an.zones)
+    ]
+    if an.members("X"):
+        zones.append("- **brak huba**: " + ", ".join(r.device.label for r in an.members("X")))
+    by_target: dict[str, list[str]] = {}
+    for a, t in an.paths.pairs:
+        by_target.setdefault(t, []).append(scn.device(a).label)
+    paths = [f"- {scn.device(t).label} ({an.devices[t].zone}) ← {', '.join(src)}" for t, src in by_target.items()]
+    if an.paths.core_reach:
+        paths.append("- **Rdzeń** ← " + ", ".join(scn.device(i).label for i in an.paths.core_reach))
     ex = [f"- {_cell(scn.device(x.device).label)}: {_cell(x.flow.label)} ({x.direction}, {x.flow.port})"
           for x in an.exceptions]
-    zones = [
-        f"- **{an.zone_label(z)}**: "
-        + (", ".join(d.label for d in scn.devices if e.zone_of[d.id] == z) or "pusta")
-        for z in (CORE, *p.zones)
-    ]
     lines = [
-        "# Segmentacja domu IoT – raport", "",
-        f"Parametry: λ = {f1(scn.settings.lam)}, sieci IoT na routerze: {scn.settings.iot_networks}, "
-        f"próg Z dla S1: {num(scn.rubric.s1_gate.value)}.", "",
-        "## Wynik", "",
-        f"- Ryzyko łączne: płaska sieć {f1(K.flat_risk)}, po segmentacji {f1(K.risk)} (−{f0(K.reduction_pct)}%).",
-        f"- Wyjątki przepływów: {K.exceptions}.",
-        f"- Średni promień rażenia: {f1(K.blast_flat)} → {f1(K.blast)} urządzeń.",
-        f"- Urządzenia IoT z drogą do Rdzenia: {K.core_reach_flat} → {K.core_reach}.", "",
-        "## Urządzenia", "",
-        "| Urządzenie | Pomieszczenie | Archetyp | Z | K | E | R | I | R efekt. | Strefa | Pewność |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---|---|",
-        *rows, "",
+        f"# Segmentacja domu IoT – {scn.name}", "",
+        f"Sieci IoT na routerze: {scn.settings.iot_networks} ({', '.join(an.zones)}); próg Z dla S1: "
+        f"{num(rub.s1_gate.value)}; cenny cel: K ≥ {num(rub.target_threshold.value)}.", "",
+        "## Efekt segmentacji", "",
+        "Ścieżka ataku: słabe urządzenie IoT (Z < próg) → cenny cel w tej samej strefie albo Rdzeń.", "",
+        "| Miara | Płaska sieć | Po segmentacji |",
+        "|---|---:|---:|",
+        f"| Ścieżki słabe urządzenie → cenny cel | {S['pairs_flat']} | {S['pairs']}{_pct(S['pairs_flat'], S['pairs'])} |",
+        f"| Słabe urządzenia z drogą do Rdzenia | {S['core_reach_flat']} | {S['core_reach']} |",
+        f"| Wyjątki przepływów | – | {S['exceptions']} |", "",
         "## Strefy", "", *zones, "",
+        "## Urządzenia", "",
+        "| Urządzenie | Pomieszczenie | Archetyp | Z | K | Strefa | Reguła | Uzasadnienie |",
+        "|---|---|---|---:|---:|---|---|---|",
+        *rows, "",
+        "Reguły: " + "; ".join(f"{k} – {v}" for k, v in RULES.items()) + ".", "",
+        "## Ścieżki ataku po segmentacji", "", *(paths or ["Brak."]), "",
         "## Wyjątki przepływów", "", *(ex or ["Brak."]), "",
-        "## Założenia", "",
-        "Wartości archetypów są hipotezami; wzory, wagi i źródła opisuje rubryka projektu.",
     ]
-    if extended:
-        lines += _markdown_extension(an)
-    return "\n".join(lines)
-
-
-def _markdown_extension(an: Analysis) -> list[str]:
-    scn, sol = an.scenario, an.solution
-    out = ["", "## Metoda przydziału", ""]
-    out.append(
-        f"- Metoda: {sol.method}; kombinacji stref: {sol.combinations}; J = {f2(sol.evaluation.J)} "
-        f"(heurystyka: {f2(sol.heuristic_J)})."
-    )
-    v = an.verification
-    if v is not None:
-        if v.skipped:
-            out.append(f"- Weryfikacja pełnym przeszukaniem pominięta: {v.combinations} kombinacji.")
-        elif v.is_optimal:
-            tie = f" Remis przy innym przydziale: {', '.join(v.differing)}." if v.differing else ""
-            out.append(f"- Weryfikacja: przydział optymalny (sprawdzono {v.combinations} kombinacji).{tie}")
-        else:
-            out.append(
-                f"- Weryfikacja: optimum J = {f2(v.optimum_J or 0)}, różnica {f2(v.gap or 0)}; "
-                f"inaczej przydzielone: {', '.join(v.differing)}."
-            )
-    if an.sensitivity:
-        out += ["", "## Wrażliwość przydziału na Z ± 1", ""]
-        out += [f"- {scn.device(i).label}: {s}" for i, s in an.sensitivity.items()]
-    assumptions = _assumption_summary(an)
-    if assumptions:
-        out += ["", "## Wartości oznaczone jako ZAŁOŻENIE", "", *assumptions]
+    if an.recommendations:
+        lines += ["## Rekomendacje", "", *(f"- {r}" for r in an.recommendations), ""]
+    lines += [
+        "## Założenia", "",
+        "Wartości archetypów są hipotezami o klasach urządzeń (proweniencja w rubryce i archetypach). "
+        "Jako ZAŁOŻENIE oznaczone są: wagi i punkty skal kryteriów, punkty funkcji (K), próg S1, próg cennego celu "
+        "i margines „blisko progu”.",
+    ]
     if an.warnings:
-        out += ["", "## Ostrzeżenia", "", *(f"- {w}" for w in an.warnings)]
-    return out
-
-
-def _assumption_summary(an: Analysis) -> list[str]:
-    rub = an.scenario.rubric
-    m = rub.model
-    items = []
-    if any(c.weight.is_assumption for c in rub.criteria.values()):
-        items.append("- wagi kryteriów osi Z")
-    if any(lv.source.upper().startswith("ZAŁOŻENIE") for c in rub.criteria.values() for lv in c.levels.values()):
-        items.append("- wartości punktowe skal kryteriów")
-    if any(c.source.upper().startswith("ZAŁOŻENIE") for c in rub.capabilities.values()):
-        items.append("- punkty funkcji urządzeń (oś K)")
-    if rub.s1_gate.is_assumption:
-        items.append(f"- próg Z dla S1 ({num(rub.s1_gate.value)})")
-    coef = [("risk_base", m.risk_base), ("risk_k_slope", m.risk_k_slope), ("impact_k_divisor", m.impact_k_divisor),
-            ("impact_cap", m.impact_cap), ("impact_core_bonus", m.impact_core_bonus)]
-    names = [f"{n} = {num(s.value)}" for n, s in coef if s.is_assumption]
-    names += [f"E({k}) = {num(s.value)}" for k, s in m.exposure.items() if s.is_assumption]
-    if names:
-        items.append("- współczynniki modelu: " + ", ".join(names))
-    return items
-
-
-def to_csv(an: Analysis) -> str:
-    scn, p, e = an.scenario, an.problem, an.evaluation
-
-    def q(s: Any) -> str:
-        s = str(s)
-        return f'"{s.replace(chr(34), chr(34) * 2)}"' if re.search(r'[;"\n]', s) else s
-
-    lines = ["urzadzenie;pomieszczenie;archetyp;Z;K;E;R;I;R_efekt;strefa;wyjatki;pewnosc"]
-    for d in an.sorted_iot():
-        m, r = p.metrics[d.id], e.per[d.id]
-        lines.append(";".join(q(x) for x in [
-            d.label, scn.rooms[d.room], scn.arch(d).name, f1(m.Z), num(m.K), f2(m.E), f1(m.R), f2(r.I),
-            f1(r.r), e.zone_of[d.id], len(r.exceptions), confidence_label(m.confidence),
-        ]))
+        lines += ["", "## Ostrzeżenia", "", *(f"- {w}" for w in an.warnings)]
     return "\n".join(lines)
 
 
 def to_nftables(an: Analysis) -> str:
     """Szkic reguł nftables wygenerowany z modelu – do przeglądu, nie był testowany na routerze."""
-    scn, p = an.scenario, an.problem
+    scn = an.scenario
     zones = scn.rubric.zones
-    zs = p.zones
+    zs = an.zones
 
     def v(z: str) -> str:
         return f'"vlan{zones[z].vlan}"'
@@ -147,7 +97,7 @@ def to_nftables(an: Analysis) -> str:
     for x in ex:
         if x.device not in devs:
             devs.append(x.device)
-    nas = p.nas
+    nas = nas_id(scn)
     if nas and any(x.flow.type == "nas" for x in ex) and nas not in devs:
         devs.append(nas)
     L = [
@@ -184,50 +134,38 @@ def to_nftables(an: Analysis) -> str:
 
 
 def to_dict(an: Analysis) -> dict[str, Any]:
-    """Pełny wynik w postaci struktury danych (do GUI, porównań wariantów, dokumentacji)."""
-    scn, p, e, fl, K = an.scenario, an.problem, an.evaluation, an.flat, an.kpis
+    """Pełny wynik w postaci struktury danych (do GUI i dokumentacji)."""
+    scn = an.scenario
     devices = []
-    for d in scn.devices:
-        m = p.metrics[d.id]
-        item: dict[str, Any] = {
-            "id": d.id, "archetype": d.archetype, "room": d.room, "zone": e.zone_of[d.id],
-            "core": m.core, "zigbee": m.zigbee,
-            "Z": m.Z, "K": m.K, "E": m.E, "R": m.R, "confidence": m.confidence,
-            "flows": [{"type": f.type, "label": f.label, "port": f.port} for f in p.flows[d.id]],
-        }
-        if d.id in e.per:
-            r, rf = e.per[d.id], fl.per[d.id]
-            item.update({
-                "I": r.I, "r": r.r, "reachable": sorted(e.reach(d.id), key=p.order.index), "core_reach": r.core_reach,
-                "exceptions": [f.label for f in r.exceptions],
-                "candidates": list(p.candidates.get(p.hub if m.zigbee else d.id, ())),
-                "flat": {"I": rf.I, "r": rf.r, "n": rf.n, "core_reach": rf.core_reach},
-            })
-            if an.sensitivity and d.id in an.sensitivity:
-                item["sensitivity"] = an.sensitivity[d.id]
-        devices.append(item)
-    out: dict[str, Any] = {
+    for r in an.devices.values():
+        a = r.assignment
+        devices.append({
+            "id": r.id, "archetype": r.device.archetype, "room": r.device.room,
+            "zone": r.zone, "rule": a.rule, "reason": a.reason,
+            "core": r.core, "zigbee": r.zigbee, "Z": r.Z, "K": r.K,
+            "weak": r.weak, "valuable": r.valuable, "near_gate": a.near_gate,
+            "flows": [{"type": f.type, "label": f.label, "port": f.port} for f in r.flows],
+            "exceptions": [f.label for f in r.exceptions],
+        })
+
+    def paths(p) -> dict[str, Any]:
+        return {"pairs": [list(x) for x in p.pairs], "core_reach": list(p.core_reach)}
+
+    return {
         "scenario": scn.name,
-        "settings": {"lambda": scn.settings.lam, "iot_networks": scn.settings.iot_networks},
-        "options": dict(scn.rubric.model.options.__dict__),
-        "method": an.solution.method,
-        "combinations": an.solution.combinations,
-        "heuristic_J": an.solution.heuristic_J,
-        "assignment": dict(an.assignment),
-        "kpis": dict(K.__dict__),
+        "settings": {"iot_networks": scn.settings.iot_networks},
+        "zones": list(an.zones),
+        "summary": an.summary(),
+        "devices": devices,
         "exceptions": [
             {"device": x.device, "flow": x.flow.label, "type": x.flow.type, "zone": x.zone,
              "direction": x.direction, "port": x.flow.port}
             for x in an.exceptions
         ],
-        "devices": devices,
+        "paths": {"flat": paths(an.flat_paths), "segmented": paths(an.paths)},
+        "recommendations": list(an.recommendations),
         "warnings": list(an.warnings),
     }
-    if an.verification is not None:
-        v = an.verification
-        out["verification"] = {"combinations": v.combinations, "skipped": v.skipped, "optimum_J": v.optimum_J,
-                               "solution_J": v.solution_J, "differing": list(v.differing)}
-    return out
 
 
 def to_json(an: Analysis) -> str:

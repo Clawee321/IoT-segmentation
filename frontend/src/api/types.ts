@@ -23,7 +23,6 @@ export interface DeviceConfig {
 }
 
 export interface ScenarioSettings {
-  lambda?: number | null;
   iot_networks?: number | null;
 }
 
@@ -95,29 +94,15 @@ export interface Zone {
   allows: ZonePolicy;
 }
 
-export interface Exposure {
-  cloud: Sourced;
-  vpn: Sourced;
-  none: Sourced;
-  zigbee: Sourced;
-}
-
-export interface ModelCoefficients {
-  risk_base: Sourced;
-  risk_k_slope: Sourced;
-  exposure: Exposure;
-  impact_k_divisor: Sourced;
-  impact_cap: Sourced;
-  impact_core_bonus: Sourced;
-  options: Record<string, boolean | number | string>;
-}
-
 /** GET /api/rubric */
 export interface Rubric {
   criteria: Record<string, Criterion>;
   capabilities: Record<string, Capability>;
   s1_gate: Sourced;
-  model: ModelCoefficients;
+  target_threshold: Sourced;
+  near_gate_margin: Sourced;
+  /** Reguły przydziału R0–R4: kod → opis */
+  rules: Record<string, string>;
   zones: Record<string, Zone>;
   zone_policy_source: string;
   zone_policy_refs: string[];
@@ -153,17 +138,17 @@ export interface Archetype {
 // Wynik analizy – POST /api/analyze (format=json, explain=true)
 // ---------------------------------------------------------------------------
 
-export interface Kpis {
-  flat_risk: number;
-  risk: number;
+export type Rule = 'R0' | 'R1' | 'R2' | 'R3' | 'R4';
+
+export interface Summary {
+  iot_devices: number;
+  weak_devices: number;
+  valuable_targets: number;
   exceptions: number;
-  reduction_pct: number;
-  blast_flat: number;
-  blast: number;
+  pairs_flat: number;
+  pairs: number;
   core_reach_flat: number;
   core_reach: number;
-  iot_devices: number;
-  J: number;
 }
 
 export interface Flow {
@@ -172,46 +157,43 @@ export interface Flow {
   port: string;
 }
 
-export interface FlatResult {
-  I: number;
-  r: number;
-}
-
-/** Urządzenie w wyniku. Dla zasobów Rdzenia (`core`) pola ryzyka (I, r, flat, exceptions) nie występują. */
 export interface DeviceResult {
   id: string;
   archetype: string;
   room: string;
   zone: string;
+  rule: Rule;
+  reason: string;
   core: boolean;
   zigbee: boolean;
-  Z: number;
+  /** null dla zasobów Rdzenia (nieoceniane) */
+  Z: number | null;
   K: number;
-  E: number;
-  R: number;
-  confidence: number;
+  weak: boolean;
+  valuable: boolean;
+  near_gate: boolean;
   flows: Flow[];
-  I?: number;
-  r?: number;
-  exceptions?: string[];
-  flat?: FlatResult;
-  sensitivity?: string | null;
+  exceptions: string[];
 }
 
 export interface FlowException {
   device: string;
   flow: string;
+  type: string;
   zone: string;
   direction: string;
   port: string;
 }
 
-export interface Verification {
-  combinations: number;
-  skipped: boolean;
-  optimum_J: number | null;
-  solution_J: number | null;
-  differing: string[];
+/** Ścieżki ataku: pary [słabe urządzenie, cenny cel] i słabe urządzenia z drogą do Rdzenia. */
+export interface AttackPaths {
+  pairs: [string, string][];
+  core_reach: string[];
+}
+
+export interface PathsComparison {
+  flat: AttackPaths;
+  segmented: AttackPaths;
 }
 
 export type FlowStatus = 'dozwolony' | 'wyjątek' | 'radio';
@@ -228,6 +210,7 @@ export interface CriterionExplained {
   value: string;
   effective: string;
   provenance: Provenance;
+  provenance_label: string;
   points: number;
   weight: number;
   source: string;
@@ -236,128 +219,62 @@ export interface CriterionExplained {
   attribute_note?: string | null;
 }
 
-export interface ZoneAlternative {
-  zone: string;
-  risk: number;
-  exceptions: number;
-  J: number;
-  chosen: boolean;
-}
-
-/** Uzasadnienie zasobu Rdzenia. */
-export interface CoreExplanation {
+export interface ExplanationBase {
+  device: string;
   label: string;
   archetype: string;
   room: string;
   zone: string;
+  zone_label: string;
+  rule: Rule;
+  rule_label: string;
+  reason: string;
+}
+
+export interface CoreExplanation extends ExplanationBase {
   core: true;
-  iot_with_core_reach: number;
+  weak_with_core_reach: string[];
 }
 
-/** Uzasadnienie urządzenia IoT. */
-export interface DeviceExplanation {
-  label: string;
-  archetype: string;
-  room: string;
-  zone: string;
+export interface DeviceExplanation extends ExplanationBase {
   core: false;
   zigbee: boolean;
-  confidence_label: string;
+  /** null dla urządzeń Zigbee */
+  needs_cloud: boolean | null;
   criteria: CriterionExplained[];
   Z: number;
+  /** Z, które zdecydowało o strefie (hub: najsłabsze ogniwo); null, gdy nie decydowało Z */
+  Z_used: number | null;
+  weakest: string | null;
   K: number;
   capabilities: string[];
-  R: number;
-  E: number;
-  E_reason: string;
-  I: number;
-  reachable: string[];
-  core_paths: Record<string, string>;
-  r: number;
-  flows: FlowExplained[];
-  alternatives: ZoneAlternative[];
+  weak: boolean;
+  valuable: boolean;
   s1_gate: number;
-  s1_blocked_by: string[];
-  sensitivity?: string | null;
-  zone_inherited_from_hub: boolean;
+  near_gate: boolean;
+  fallback: boolean;
+  flows: FlowExplained[];
+  /** słabe urządzenia, które osiągają to urządzenie po segmentacji */
+  attackers: string[];
+  attackers_flat: number;
+  /** cenne cele osiągalne z tego urządzenia (gdy jest słabe) */
+  targets: string[];
+  core_reach: boolean;
 }
 
 export type Explanation = CoreExplanation | DeviceExplanation;
 
 export interface AnalysisResult {
   scenario: string;
-  method: string;
-  combinations: number | null;
-  heuristic_J?: number | null;
-  assignment: Record<string, string>;
-  kpis: Kpis;
-  exceptions: FlowException[];
+  settings: ScenarioSettings;
+  zones: string[];
+  summary: Summary;
   devices: DeviceResult[];
+  exceptions: FlowException[];
+  paths: PathsComparison;
+  recommendations: string[];
   warnings: string[];
   explanations: Record<string, Explanation>;
-  verification?: Verification;
-}
-
-// ---------------------------------------------------------------------------
-// Wrażliwość – GET /api/parameters, POST /api/sweep, POST /api/sweep/summary
-// ---------------------------------------------------------------------------
-
-export interface Parameter {
-  name: string;
-  label: string;
-  group: string;
-  value: number;
-  mode: string;
-  lo: number | null;
-  hi: number | null;
-}
-
-/** [urządzenie, strefa w punkcie bazowym, strefa w tym punkcie] */
-export type Move = [string, string, string];
-
-export interface SweepParam {
-  name: string;
-  label: string;
-  base: number;
-}
-
-export interface SweepPoint {
-  value: number;
-  J: number;
-  risk: number;
-  exceptions: number;
-  reduction_pct: number;
-  method: string;
-  moved: Move[];
-}
-
-export interface SweepThreshold {
-  lo: number;
-  hi: number;
-  moved: Move[];
-}
-
-export interface SweepResult {
-  param: SweepParam;
-  stable_interval: [number, number] | null;
-  points: SweepPoint[];
-  thresholds: SweepThreshold[];
-  monotonicity_violations: unknown[];
-}
-
-export interface SummaryRow {
-  param: string;
-  label: string;
-  group: string;
-  base: number;
-  first_step: number | null;
-  max_moved: number;
-  dJ_pct: [number, number];
-  violations: number;
-}
-
-export interface SummaryResult {
-  rows: SummaryRow[];
 }
 
 // ---------------------------------------------------------------------------

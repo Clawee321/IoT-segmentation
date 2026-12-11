@@ -11,11 +11,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.api import create_app  # noqa: E402
-from app.models import MAX_SWEEP_VALUES  # noqa: E402
-from engine import (  # noqa: E402
-    ModelOptions, analyze, load_scenario, to_csv, to_dict, to_json, to_markdown, to_nftables,
-)
-from engine import experiments as ex  # noqa: E402
+from engine import analyze, load_scenario, to_dict, to_json, to_markdown, to_nftables  # noqa: E402
 from engine.schema import Provenance  # noqa: E402
 
 from .conftest import REFERENCE, SCENARIOS  # noqa: E402
@@ -33,8 +29,8 @@ def norm(obj):
     return json.loads(json.dumps(obj, ensure_ascii=False))
 
 
-def engine_result(name: str, **kw):
-    return analyze(load_scenario(SCENARIOS / f"{name}.yaml"), **kw)
+def engine_result(name: str):
+    return analyze(load_scenario(SCENARIOS / f"{name}.yaml"))
 
 
 def post(client, body, fmt=None, path="/api/analyze"):
@@ -72,7 +68,8 @@ def test_rubric_has_sources_for_every_value(client, ref):
         assert all(lv["source"] for lv in c["levels"].values())
     assert all(cap["source"] for cap in rub["capabilities"].values())
     assert rub["s1_gate"]["value"] == ref.rubric.s1_gate.value
-    assert rub["model"]["risk_base"]["assumption"] is ref.rubric.model.risk_base.is_assumption
+    assert rub["target_threshold"]["assumption"] is ref.rubric.target_threshold.is_assumption
+    assert set(rub["rules"]) == {"R0", "R1", "R2", "R3", "R4"}
     assert set(rub["zones"]) == set(ref.rubric.zones)
     assert rub["networks"] == {str(n): list(z) for n, z in ref.rubric.networks.items()}
 
@@ -147,45 +144,41 @@ def test_add_and_remove_devices(client):
 
 def test_inline_scenario(client):
     body = {"scenario": {
-        "name": "Kawalerka", "settings": {"lambda": 0.5, "iot_networks": 2}, "rooms": {"pok": "Pokój"},
+        "name": "Kawalerka", "settings": {"iot_networks": 2}, "rooms": {"pok": "Pokój"},
         "devices": [{"id": "telefon", "archetype": "pc", "room": "pok"},
                     {"id": "kamera", "archetype": "cheap_cam", "room": "pok", "overrides": {}}],
     }}
     out = post(client, body).json()
     assert out["scenario"] == "Kawalerka"
-    assert out["settings"] == {"lambda": 0.5, "iot_networks": 2}
+    assert out["settings"] == {"iot_networks": 2}
     assert [d["id"] for d in out["devices"]] == ["telefon", "kamera"]
-    assert "kamera" in out["assignment"]
+    assert out["devices"][1]["zone"] == "S3"
 
 
 def test_overrides_match_cli_semantics(client, ref):
-    body = {"scenario": {"extends": REFERENCE}, "lam": 0.5, "networks": 2, "prototype_compat": True}
-    scn = ref.with_settings(lam=0.5, iot_networks=2).with_options(ModelOptions.prototype())
-    assert post(client, body).json() == norm(to_dict(analyze(scn)))
-    r = client.get(f"/api/scenarios/{REFERENCE}/analysis?lam=0.5&networks=2&prototype_compat=true")
-    assert r.json() == norm(to_dict(analyze(scn)))
+    body = {"scenario": {"extends": REFERENCE}, "networks": 2}
+    want = norm(to_dict(analyze(ref.with_settings(iot_networks=2))))
+    assert post(client, body).json() == want
+    assert client.get(f"/api/scenarios/{REFERENCE}/analysis?networks=2").json() == want
 
 
-@pytest.mark.slow
-def test_verify_and_sensitivity(client):
-    out = post(client, {"scenario": {"extends": REFERENCE}, "verify": True, "sensitivity": True}).json()
-    assert out == norm(to_dict(engine_result(REFERENCE, with_verification=True, with_sensitivity=True)))
-    assert out["verification"]["skipped"] is False
-    assert any("sensitivity" in d for d in out["devices"])
+def test_variant_tv_without_nas_closes_core(client):
+    body = {"scenario": {"extends": REFERENCE, "modify_devices": {"tv": {"nas": False}}}}
+    out = post(client, body).json()
+    assert out["summary"]["core_reach"] == 0 and out["recommendations"] == []
 
 
 @pytest.mark.parametrize("fmt, render, media", [
     ("md", to_markdown, "text/markdown"),
-    ("csv", to_csv, "text/csv"),
     ("nft", to_nftables, "text/plain"),
 ])
 def test_text_exports_match_engine(client, fmt, render, media):
-    an = engine_result(REFERENCE, with_verification=True)
-    r = post(client, {"scenario": {"extends": REFERENCE}, "verify": True}, fmt)
+    an = engine_result(REFERENCE)
+    r = post(client, {"scenario": {"extends": REFERENCE}}, fmt)
     assert r.status_code == 200
     assert r.headers["content-type"].startswith(media)
     assert r.text == render(an)
-    r = client.get(f"/api/scenarios/{REFERENCE}/analysis?format={fmt}&verify=true")
+    r = client.get(f"/api/scenarios/{REFERENCE}/analysis?format={fmt}")
     assert r.text == render(an)
 
 
@@ -196,7 +189,7 @@ def test_json_export_is_to_dict(client):
 
 
 def test_deterministic(client):
-    body = {"scenario": {"extends": "dom_wielopokoleniowy"}, "lam": 2}
+    body = {"scenario": {"extends": "mieszkanie_zigbee"}, "networks": 3}
     assert post(client, body).content == post(client, body).content
 
 
@@ -218,7 +211,6 @@ def test_explain_endpoint(client):
     r = post(client, {"scenario": {"extends": REFERENCE}}, path="/api/explain/kamera_wejscie")
     assert r.status_code == 200
     assert r.json() == norm(an.explain("kamera_wejscie"))
-    assert r.json()["sensitivity"] is None
     body = assert_errors(post(client, {"scenario": {"extends": REFERENCE}}, path="/api/explain/nie_ma"), 404)
     assert "nie_ma" in body["detail"]
 
@@ -245,7 +237,6 @@ def test_engine_validation_errors_in_polish(client):
 
 @pytest.mark.parametrize("body, contains", [
     ({"scenario": {"extends": REFERENCE}, "networks": 7}, "iot_networks"),
-    ({"scenario": {"extends": REFERENCE}, "lam": -1}, "λ"),
     ({"scenario": {"extends": "nie_ma"}}, "extends"),
     ({"scenario": {"extends": "../data/rubric"}}, "extends"),
     ({"scenario": {"extends": REFERENCE, "remove_devices": ["nie_ma"]}}, "remove_devices"),
@@ -266,6 +257,7 @@ def test_engine_rejects_invalid_values(client, body, contains):
      "remote"),
     ({"scenario": {"rooms": {"a": "A"}, "devices": [{"id": "x", "room": "a"}]}}, "archetype"),
     ({}, "scenario"),
+    ({"scenario": {"extends": REFERENCE}, "lam": 1}, "lam"),              # λ usunięte z modelu
 ])
 def test_structure_errors(client, body, contains):
     out = assert_errors(post(client, body), contains=contains)
@@ -274,43 +266,3 @@ def test_structure_errors(client, body, contains):
 
 def test_unknown_format(client):
     assert_errors(post(client, {"scenario": {"extends": REFERENCE}}, "pdf"), contains="format")
-
-
-# ---------------------------------------------------------------------------
-# Wrażliwość
-# ---------------------------------------------------------------------------
-
-
-def test_parameters(client, ref):
-    params = {p["name"]: p for p in client.get("/api/parameters").json()}
-    assert list(params) == list(ex.parameters(ref))
-    assert params["lambda"]["value"] == ref.settings.lam
-    assert_errors(client.get("/api/parameters?scenario=nie_ma"), 404)
-
-
-def test_sweep_matches_engine(client, ref):
-    body = {"scenario": {"extends": REFERENCE}, "param": "risk_k_slope", "values": [0.02, 0.06, 0.1]}
-    want = ex.sweep(ref, "risk_k_slope", [0.02, 0.06, 0.1])
-    assert post(client, body, path="/api/sweep").json() == norm(ex.sweep_to_dict(want))
-    assert post(client, body, "csv", path="/api/sweep").text == ex.sweep_to_csv(want)
-    assert post(client, body, "md", path="/api/sweep").text == ex.sweep_to_markdown(want)
-
-
-def test_sweep_errors(client):
-    base = {"scenario": {"extends": REFERENCE}}
-    assert_errors(post(client, {**base, "param": "nie_ma"}, path="/api/sweep"), contains="Nieznany parametr")
-    assert_errors(post(client, {**base, "param": "lambda", "values": [-1]}, path="/api/sweep"), contains="poza zakresem")
-    assert_errors(post(client, {**base, "param": "lambda", "values": []}, path="/api/sweep"), contains="values")
-    too_many = [i / 100 for i in range(MAX_SWEEP_VALUES + 1)]
-    assert_errors(post(client, {**base, "param": "lambda", "values": too_many}, path="/api/sweep"), contains="values")
-    assert_errors(post(client, {**base, "param": "lambda"}, "nft", path="/api/sweep"), contains="format")
-
-
-@pytest.mark.slow
-def test_summary_matches_engine(client, ref):
-    body = {"scenario": {"extends": REFERENCE}, "params": ["lambda", "s1_gate"]}
-    want = ex.summary(ref, ["lambda", "s1_gate"])
-    assert post(client, body, path="/api/sweep/summary").json() == norm(ex.summary_to_dict(want))
-    assert post(client, body, "md", path="/api/sweep/summary").text == ex.summary_to_markdown(want)
-    assert_errors(post(client, {**body, "params": ["nie_ma"]}, path="/api/sweep/summary"), contains="Nieznany parametr")
-    assert_errors(post(client, {**body, "params": []}, path="/api/sweep/summary"), contains="params")
