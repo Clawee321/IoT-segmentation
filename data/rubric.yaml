@@ -185,6 +185,8 @@ zone_policy_refs:
   - "NIST SP 1800-15B (05.2021) §3.4.1: przejęte urządzenie IoT atakuje inne urządzenia w sieci lokalnej (uzasadnienie osiągalności wewnątrz strefy)"
   - "ETSI EN 303 645 V3.1.3 provision 5.3-15A i definicja „isolable” (§3.1): urządzenie bez aktualizacji powinno dać się odizolować"
   - "ITU-T Y.2060 (06/2012) §8.3, §8.6: kontrola dostępu i AAA w warstwie sieci – punkt egzekwowania na routerze"
+  - "IoT World Forum Reference Model (2014), poziom 2 Connectivity (s. 4–5, 7): „Security at the network level”, ruch east-west, „application of network security policy” – router jako punkt egzekwowania"
+  - "IoT-A ARM (Bauer i in. 2013, rozdz. 7) §7.7.1: domeny modelu zaufania – strefy jako domeny z osobną polityką; §7.5.2: polityka nie może dać się obejść (wyjątki jako koszt)"
 
 # Strefy IoT dostępne przy danej liczbie sieci IoT na routerze (kolejność = kolejność przeszukiwania).
 networks:

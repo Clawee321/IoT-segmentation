@@ -18,7 +18,7 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
   provisions *Void* w V3.1.3 nie cytować). Zestawienie i stan weryfikacji wszystkich źródeł: `docs/sources.md`.
 - ETSI TS 103 701 V2.1.1 (2025-05) – grupy testów (proweniencja `tested`); ETSI TR 103 621 V2.1.1 (2025-07) – przykłady wdrożeń.
 - ITU-T Y.2060, IoT-A ARM, IoT World Forum (7 poziomów) – uzasadnienie warstw i punktów egzekwowania
-  (IoT-A i IoT World Forum: tekst niesprawdzony – TODO).
+  (IoT-A: sprawdzony rozdz. 7; IoT World Forum: biała księga 2014 sprawdzona, egzemplarz oznaczony jako DRAFT).
 - RFC 8520 (MUD), NIST SP 1800-15 – wzorzec kontraktów przepływów.
 - Cyber Resilience Act (UE 2024/2847) – aktualizacje, zgłaszanie podatności.
 

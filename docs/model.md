@@ -60,7 +60,7 @@ NIST SP 1800-15B §4.1.1–4.1.2 – szczegóły w `docs/sources.md` §4):
 
 Przepływ do NAS (IoT → Rdzeń) jest zawsze wyjątkiem. Radio Zigbee nigdy nie jest wyjątkiem.
 Urządzenia Zigbee nie mają adresu IP i dziedziczą strefę (pierwszego) huba (bramka jako jedyne przejście
-między warstwą urządzeń a siecią – ITU-T Y.2060 §8.4).
+między warstwą urządzeń a siecią – ITU-T Y.2060 §8.4; konfiguracja bramkowa ZigBee ↔ IP – IoT-A ARM §7.6.3.1; bramki dla urządzeń bez IP na poziomie Connectivity – IoTWF 2014, s. 4).
 
 Strefa S3 realizuje zalecenie EN 303 645 V3.1.3 5.3-15A: urządzenie bez aktualizacji powinno dać się odizolować.
 
@@ -118,7 +118,6 @@ Rozważane i **pozostawione bez zmian** (celowe założenia, nie błędy):
 - Wyjątek do NAS daje zasięg tylko do NAS, bez dalszej propagacji w Rdzeniu.
 - Reguły nftables są szkicem do przeglądu, nie były testowane na routerze.
 - Poziomy skal kryteriów są interpretacją provisions EN 303 645 V3.1.3 – norma nie definiuje skali 0–10.
-- Źródła IoT World Forum i IoT-A ARM nie zostały jeszcze sprawdzone z tekstem (TODO w `docs/sources.md`).
 
 ## 8. Test regresji
 

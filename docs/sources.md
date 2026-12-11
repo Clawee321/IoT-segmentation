@@ -16,8 +16,8 @@ współczynniki) **nie** pochodzą z tych źródeł i pozostają ZAŁOŻENIEM (k
 | NIST SP 1800-15 | NIST SP 1800-15, *Securing Small-Business and Home IoT Devices: Mitigating Network-Based Attacks Using MUD*, wersja końcowa (05.2021), tomy A–D; cytowany tom B (*Approach, Architecture, and Security Characteristics*). | sprawdzone |
 | CRA | Rozporządzenie Parlamentu Europejskiego i Rady (UE) 2024/2847 z 23.10.2024 (*Cyber Resilience Act*), tekst z Dz.U. L 2024/2847; stosowane od 11.12.2027, art. 14 od 11.09.2026 (art. 71). Do rozporządzenia opublikowano sprostowania – przed cytowaniem w raporcie sprawdzić wersję skonsolidowaną. | sprawdzone (tekst pierwotny) |
 | Y.2060 | Recommendation ITU-T Y.2060 (06/2012), *Overview of the Internet of things*. | sprawdzone |
-| IoTWF | IoT World Forum, *The Internet of Things Reference Model* (white paper, 2014). | **TODO**: brak dostępu do tekstu (serwer wydawcy nie odpowiada, archiwum blokuje pobieranie automatyczne). Nie cytować nazw poziomów, dopóki nie zostaną sprawdzone z dokumentem. |
-| IoT-A ARM | A. Bassi i in. (red.), *Enabling Things to Talk: Designing IoT solutions with the IoT Architectural Reference Model*, Springer 2013, open access, DOI 10.1007/978-3-642-40403-0. | **TODO**: brak dostępu do tekstu z tego środowiska (Springer wymaga logowania, OAPEN zrywał połączenie). Numery rozdziałów do sprawdzenia. |
+| IoTWF | IoT World Forum (Cisco), *The Internet of Things Reference Model*, White Paper, 04.06.2014, 12 s. Egzemplarz z adresu cdn.iotwf.com (kopia Wayback Machine z 2015) nosi oznaczenie „DRAFT – Controlled Distribution”. | sprawdzone (z zastrzeżeniem: wersja oznaczona jako robocza – w raporcie podać to w opisie bibliograficznym). Wcześniej użyte źródło wtórne (A. El Hakim, Orange, 2018) nie jest już potrzebne. |
+| IoT-A ARM | M. Bauer, N. Bui, J. De Loof, C. Magerkurth, A. Nettsträter, J. Stefa, J.W. Walewski, *IoT Reference Model*, rozdz. 7 w: A. Bassi i in. (red.), *Enabling Things to Talk*, Springer 2013, s. 113–162, DOI 10.1007/978-3-642-40403-0_7 (open access, CC BY-NC). | sprawdzone (rozdz. 7; pozostałe rozdziały książki niesprawdzone). Uwaga: odsyłacze wewnątrz tekstu rozdziału mają błędną numerację („Sect. 7.1.x”) – cytować numery nagłówków (7.x). |
 
 ## 2. Kryteria osi Z ↔ EN 303 645 V3.1.3
 
@@ -89,7 +89,45 @@ fragmentami (`zone_policy_refs` w `data/rubric.yaml`).
 | punkt egzekwowania na routerze (VLAN + firewall) | §8.3, §8.6 | warstwa sieci: AAA i kontrola zasobów dostępu; zdolności bezpieczeństwa warstwy sieci: autoryzacja, uwierzytelnienie, poufność |
 | aktualizacje jako funkcja zarządzania | §8.5 | zarządzanie urządzeniem obejmuje aktualizację firmware/oprogramowania |
 
-IoT World Forum (7 poziomów) i IoT-A ARM – **TODO**, zob. bibliografię.
+## 5a. Bezpieczeństwo jako funkcja przekrojowa i domeny zaufania ↔ IoT-A ARM (rozdz. 7)
+
+| Element modelu | IoT-A ARM | Treść |
+|---|---|---|
+| strefy jako domeny zaufania z osobną polityką | §7.7.1 (Trust Model domains) | w złożonych systemach IoT należy wyznaczyć domeny, z których każda obejmuje określony zbiór podmiotów, do których stosują się wybrane aspekty modelu zaufania |
+| wyjątek przepływu jako obejście polityki (koszt λ w J) | §7.5.2 | „for a security policy to be effective, it must ensure that there is no functionality provided by a component that would circumvent the policy and provide unauthorised access”; Security i Management to grupy funkcjonalne przekrojowe (rys. 7.11) |
+| Zigbee dziedziczy strefę huba; hub jako punkt egzekwowania dla sieci radiowej | §7.6.3.1, §7.7.2.1 | konfiguracja bramkowa WiFi ↔ ZigBee z translacją protokołów (rys. 7.18); bramka między domeną urządzeń ograniczonych a nieograniczonych może filtrować ruch do i od dołączonych węzłów według polityk sieci |
+| kryteria osi Z (uwierzytelnianie, szyfrowanie) jako część warstwy bezpieczeństwa | §7.5.2.6, §7.7.2 | Security FG: rejestracja klientów, autoryzacja, bezpieczna komunikacja; model bezpieczeństwa z warstwami Service / Communication / Application Security; komponenty: Authorization, Identity Management, Trust and Reputation, Authentication, key exchange and management |
+| bramka jako lokalna kotwica zaufania | §7.7.1 (Trust anchor) | kotwica zaufania może być lokalna dla podsieci, np. bramka |
+
+## 5b. Poziomy modelu IoT World Forum (biała księga 2014)
+
+Poziomy (rys. 1, s. 3): 1 Physical Devices & Controllers, 2 Connectivity, 3 Edge (Fog) Computing,
+4 Data Accumulation, 5 Data Abstraction, 6 Application, 7 Collaboration & Processes; poziomy dolne – „Edge”,
+górne – „Center”.
+
+Sprawdzone fragmenty przydatne dla modelu:
+
+- **Poziom 2** (rys. 3, s. 5): obejmuje m.in. „Switching and routing”, „Translation between protocols”,
+  „Security at the network level”; „Level 2 functionality focuses on East-West communications”.
+- **Poziom 2** (s. 4): „some legacy devices aren't IP-enabled, which will require introducing communication gateways”.
+- **Poziom 4** (s. 7, podsumowanie niższych poziomów): na poziomie 2 mogą zachodzić „protocol translation or
+  application of network security policy”.
+- **Poziom 3** (rys. 4, s. 6): „Level 3 functionality focuses on North-South communications”; m.in. inspekcja zawartości pakietów.
+- **Kierunek przepływów** (s. 3): w trybie sterowania informacja płynie od poziomu 7 do 1, w trybie monitorowania odwrotnie.
+- **Security in the IoT** (s. 11): środki bezpieczeństwa muszą „Secure each device or system”, „Provide security for
+  all processes at each level”, „Secure movement and communication between each level, whether north- or south-bound”;
+  rys. 10 (s. 12): bezpieczeństwo przenika cały model (m.in. Secure Network Access, Secure Communications,
+  Authentication/Authorization, Identity Management).
+
+Umiejscowienie frameworku (interpretacja autorów, ZAŁOŻENIE):
+
+| Poziom | Element modelu |
+|---|---|
+| 1 Physical Devices & Controllers | urządzenia oceniane – „Secure each device” ↔ oś Z |
+| 2 Connectivity | punkt egzekwowania: router, VLAN-y stref, reguły nftables („application of network security policy”); ruch east-west ↔ graf osiągalności; hub Zigbee jako bramka dla urządzeń bez IP |
+| 3 Edge (Fog) Computing | ruch north-south; w modelu nieobecny (brak inspekcji treści) |
+| 4–6 | chmura producenta – zewnętrzny koniec przepływów `cloud` i `upd`, poza zakresem oceny |
+| 7 Collaboration & Processes | użytkownicy i ich urządzenia w Rdzeniu (C); przepływ `cli` = wzorzec sterowania (od góry w dół) |
 
 ## 6. CRA – kontekst regulacyjny
 
@@ -116,7 +154,5 @@ ocenianego, a dla `declared` – wskazania procedury weryfikacji.
 
 ## 8. Pozostałe TODO
 
-- IoT World Forum Reference Model – uzyskać tekst (np. PDF od użytkownika) i uzupełnić sekcję 5.
-- IoT-A ARM – uzyskać tekst i wskazać rozdziały (perspektywa bezpieczeństwa, grupa funkcjonalna Security).
 - CRA – przed oddaniem raportu sprawdzić sprostowania w wersji skonsolidowanej EUR-Lex.
 - Atrybuty `declared` w archetypach Zigbee (`enc`) – potwierdzić w dokumentacji stosu Zigbee.
