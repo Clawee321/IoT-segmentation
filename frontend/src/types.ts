@@ -55,6 +55,8 @@ export interface DeviceRow {
   core: boolean;
   zigbee: boolean;
   Z: number | null;
+  Z_used: number | null;
+  weakest: string | null;
   K: number;
   weak: boolean;
   valuable: boolean;

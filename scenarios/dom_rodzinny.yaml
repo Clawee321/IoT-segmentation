@@ -1,9 +1,9 @@
 # Dom rodzinny z monitoringiem i NAS – scenariusz referencyjny (7 pomieszczeń, 20 urządzeń).
 #
 # Problem: NAS jako droga do Rdzenia. Kamery i Smart TV zapisują/odtwarzają z NAS w Rdzeniu, a wyjątek przepływu
-# do Rdzenia daje drogę do NAS całej strefie. Kamery (Z ≥ próg, strefy bez słabych urządzeń) dostają wyjątek (F3);
-# TV (Z < próg) trafia do kwarantanny S3 razem z innymi słabymi urządzeniami, więc jej odtwarzanie z NAS jest
-# odrzucone (F4) – utrata funkcji zamiast drogi do Rdzenia. Drugi wątek to przepływy danych: ta sama klasa kamer przez
+# do Rdzenia daje drogę do NAS całej strefie. Kamery (Z ≥ próg, strefy bez słabych urządzeń) dostają wyjątek (F4);
+# TV (Z < próg) sama jest słaba i trafia do kwarantanny S3, więc jej odtwarzanie z NAS jest
+# odrzucone (F2) – utrata funkcji zamiast drogi do Rdzenia. Drugi wątek to przepływy danych: ta sama klasa kamer przez
 # VPN (S2, obraz nie opuszcza domu) i przez chmurę (S1); niania wysyła obraz i dźwięk do chmury bez szyfrowania.
 #
 # Pola urządzenia:

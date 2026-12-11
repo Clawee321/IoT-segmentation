@@ -27,8 +27,9 @@ def to_markdown(an: Analysis) -> str:
     for r in an.iot():
         a = r.assignment
         flag = " ⚠ blisko progu" if a.near_gate else ""
+        z = f2(r.Z or 0) + (f" → {f2(a.z_used)}" if a.weakest and a.z_used is not None else "")
         rows.append(
-            f"| {_cell(r.device.label)} | {scn.rooms[r.device.room]} | {_cell(r.arch.name)} | {f2(r.Z or 0)} | "
+            f"| {_cell(r.device.label)} | {scn.rooms[r.device.room]} | {_cell(r.arch.name)} | {z} | "
             f"{num(r.K)} | {r.profile.code} | {r.zone} | {a.rule} | {_cell(a.reason)}{flag} |"
         )
     zones = [
@@ -168,7 +169,7 @@ def to_dict(an: Analysis) -> dict[str, Any]:
         devices.append({
             "id": r.id, "archetype": r.device.archetype, "room": r.device.room,
             "zone": r.zone, "rule": a.rule, "reason": a.reason,
-            "core": r.core, "zigbee": r.zigbee, "Z": r.Z, "K": r.K,
+            "core": r.core, "zigbee": r.zigbee, "Z": r.Z, "Z_used": a.z_used, "weakest": a.weakest, "K": r.K,
             "weak": r.weak, "valuable": r.valuable, "near_gate": a.near_gate, "intended": a.intended,
             "blocked": [v.text(scn) for v in r.blocked],
             "profile": r.profile.code,

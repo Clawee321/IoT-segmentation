@@ -54,7 +54,7 @@ export function Overview() {
                         <button type="button" className={`member ${d.weak ? "weak" : ""}`} onClick={() => openDevice(id)}>
                           <span className="member-name">{d.label}</span>
                           <span className="member-meta">
-                            {d.rule}{d.Z !== null && ` · Z ${f2(d.Z)}`}{d.zigbee && " · Zigbee"}
+                            {d.rule}{d.Z !== null && ` · Z ${f2(d.Z)}`}{d.weakest !== null && d.Z_used !== null && ` → ${f2(d.Z_used)}`}{d.zigbee && " · Zigbee"}
                           </span>
                           <Marks weak={d.weak} blocked={d.blocked.length > 0} valuable={d.valuable} core={d.core} />
                         </button>

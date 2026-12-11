@@ -24,6 +24,7 @@ def test_markdown_report(ref):
                     "## Dane wrażliwe wychodzące z domu", "## Rekomendacje", "## Założenia"):
         assert section in md
     assert "| tv | Salon | Smart TV | 5,35 | 8 | I·L·N | S3 | R4 |" in md
+    assert "| hub | Salon | Hub Zigbee | 8,50 → 7,05 | 7 | L | S2 | R5 |" in md      # Z huba → najsłabsze ogniwo
     assert "- tv: odtwarzanie z NAS (S3 → NAS (Rdzeń)) – F2:" in md
     assert "| niania | S3 | obraz z kamery, dźwięk z mikrofonu | brak ⚠ |" in md
 
@@ -46,6 +47,8 @@ def test_json_roundtrip(ref):
     tv = next(d for d in data["devices"] if d["id"] == "tv")
     assert (tv["zone"], tv["rule"], tv["weak"], tv["valuable"]) == ("S3", "R4", True, True)
     assert ["pralka", "tv"] in data["paths"]["segmented"]["pairs"]
+    hub = next(d for d in data["devices"] if d["id"] == "hub")
+    assert (hub["Z"], hub["Z_used"], hub["weakest"]) == (8.5, 7.05, "czujnik_drzwi")
     assert len(data["exceptions"]) == data["summary"]["exceptions"]
 
 

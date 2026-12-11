@@ -48,7 +48,7 @@ Bez własnej logiki modelu – wybierają i opisują pola wyniku silnika (`app.s
 - `POST /api/normalize` – `{"scenario": …}` (np. wczytany plik YAML) → scenariusz w formacie `GET /api/scenarios/{id}`.
 
 `format=json` zwraca strukturę `engine.to_dict`: `summary` (ścieżki ataku przed i po, wyjątki, odrzucone przepływy,
-dane wrażliwe wychodzące z domu), `devices` (strefa, reguła, uzasadnienie, Z, K, słabe / cenny cel / blisko progu,
+dane wrażliwe wychodzące z domu), `devices` (strefa, reguła, uzasadnienie, Z, `Z_used` i `weakest` – Z użyte w regule, dla huba najsłabsze ogniwo, K, słabe / cenny cel / blisko progu,
 profil przepływów, przepływy ze statusem, regułą F1–F7, powodem i kategoriami danych), `exceptions` i `rejected`
 (przepływy poza polityką: przyznane wyjątki i odrzucone), `data_out` (dane wrażliwe do chmury z poziomem szyfrowania),
 `paths` (`flat`, `segmented`), `recommendations`, `warnings`. Pozostałe formaty zwracają tekst identyczny z CLI (`text/markdown`, `text/plain`).
