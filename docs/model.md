@@ -89,6 +89,7 @@ Punkt odniesienia: **płaska sieć** – wszystkie urządzenia IP (z Rdzeniem) w
 - Gdy liczba kombinacji ≤ `exact_search_limit` (50 000), silnik sprawdza wszystkie kombinacje i bierze optimum.
 - Weryfikacja (`--verify`): pełne przeszukanie do `verify_limit` (300 000) i porównanie z wynikiem.
 - Wrażliwość (`--sensitivity`): czy strefa urządzenia zmienia się przy Z ± 1.
+- Wrażliwość na współczynniki modelu (`--sweep`): §9.
 
 Silnik jest deterministyczny: wynik zależy tylko od wejścia.
 
@@ -125,3 +126,126 @@ Rozważane i **pozostawione bez zmian** (celowe założenia, nie błędy):
 pokazów, wygenerowane skryptem `node tools/extract_prototype_reference.mjs` bezpośrednio z
 `prototype/prototyp-segmentacja-iot.html`. Test porównuje Z, K, E, R, I, R_efekt, strefy, przepływy,
 wyjątki, KPI, wrażliwość oraz tekst CSV, Markdown i nftables.
+
+## 9. Wrażliwość i kalibracja (etap 2)
+
+Moduł `engine/experiments.py`, w CLI opcja `--sweep`. Analiza „jeden parametr naraz” (OAT): zmieniamy jeden
+współczynnik rubryki albo λ, resztę zostawiamy i ponownie wyznaczamy przydział. Wartości w `data/rubric.yaml`
+**nie zostały zmienione** – etap 2 mierzy, które z nich decydują o wyniku; wszystkie pozostają ZAŁOŻENIEM.
+
+```
+python -m engine scenarios/dom7.yaml --sweep list                           # rejestr 45 parametrów
+python -m engine scenarios/dom7.yaml --sweep s1_gate --values 4:9:0.5       # przemiatanie jednego parametru
+python -m engine scenarios/dom7.yaml --sweep all [-f csv|json] [-o plik]    # podsumowanie wszystkich
+python -m engine scenarios/dom7.yaml --sweep impact_cap,lambda              # podsumowanie wybranych
+```
+
+- **Parametry**: `lambda`, `weight.<kryterium>`, `points.<kryterium>.<poziom>`, `capability.<funkcja>`, `s1_gate`,
+  `risk_base`, `risk_k_slope`, `exposure.<tryb>`, `impact_k_divisor`, `impact_cap`, `impact_core_bonus`.
+- **Przemiatanie** (`--sweep NAZWA`): domyślnie 0,25–2 × wartość bazowa (wagi i współczynniki), ±3 pkt (skala 0–10),
+  λ = 0–4. Gdy przydział zmienia się między sąsiednimi wartościami, próg jest zawężany bisekcją do 0,01.
+- **Podsumowanie** (`--sweep all`): zaburzenia ±10%, ±25%, ±50% albo ±0,5, ±1, ±2 pkt (λ: ±0,25, ±0,5, ±1);
+  ranking parametrów od najmniejszego zaburzenia, które zmienia przydział.
+- **Urządzenia zamienne**: urządzenia o tym samym archetypie i tej samej konfiguracji egzemplarza (dostęp zdalny,
+  tryb lokalny, NAS, nadpisania) dają to samo J niezależnie od pomieszczenia. Zamiana ich stref to wybór między
+  remisami, więc nie liczy się jako zmiana przydziału – liczy się zmiana liczby urządzeń klasy w strefach.
+
+### 9.1. Oczekiwany kierunek optymalnego J
+
+Dla ustalonego przydziału J jest monotoniczne w każdym z poniższych parametrów, a zbiór dopuszczalnych przydziałów
+od nich nie zależy albo zmienia się w tę samą stronę – więc optymalne J też jest monotoniczne. Raport zgłasza
+naruszenia (`Param.direction`); sprawdzane są tylko wyniki pełnego przeszukania.
+
+| Parametr | J* przy wzroście | Uzasadnienie |
+|---|---|---|
+| `lambda` | nie maleje | J = Σ R_efekt + λ·wyjątki, liczba wyjątków ≥ 0 |
+| `points.*` | nie rośnie | Z nie maleje (dla `unknown` najgorszy poziom też nie traci punktów), R nie rośnie, kandydaci S1 nie znikają |
+| `capability.*` | nie maleje | K nie maleje → R urządzenia i I jego sąsiadów nie maleją |
+| `s1_gate` | nie maleje | wyższy próg zawęża zbiór dopuszczalnych przydziałów |
+| `risk_base`, `risk_k_slope`, `exposure.*` | nie maleje | R·E nie maleje (10 − Z ≥ 0) |
+| `impact_cap`, `impact_core_bonus` | nie maleje | I nie maleje |
+| `impact_k_divisor` | nie rośnie | I nie rośnie |
+| `weight.*` | brak gwarancji | Z jest średnią ważoną – waga przesuwa Z w stronę punktów danego kryterium |
+
+### 9.2. Wyniki dla scenariuszy (stan 2026-12-11)
+
+Pełny raport dom7: `docs/wrazliwosc_dom7.md` (regeneracja: `python -m engine scenarios/dom7.yaml --sweep all -o docs/wrazliwosc_dom7.md`).
+
+| Scenariusz | Metoda | Parametry zmieniające przydział | Zmiana już przy najmniejszym zaburzeniu |
+|---|---|---|---|
+| dom7 | pełne przeszukanie | 5 z 45: `impact_k_divisor` (−25%), `s1_gate` (−1, +2 pkt), `impact_core_bonus` (−50%), `lambda` (−1), `impact_cap` (−50%) | brak |
+| mieszkanie | pełne przeszukanie | 1 z 45: `s1_gate` (−1 pkt: Smart TV do S1; +2 pkt: hub z Zigbee do S3) | brak |
+| dom_wifi | pełne przeszukanie | 10 z 45 | 6 parametrów; prawie zawsze ta sama zmiana: pralka S2 ↔ S3 |
+| dom_monitoring | pełne przeszukanie | 9 z 45 | `s1_gate` +0,5: Smart TV (Z = 6,35) traci S1, zmiana 12 stref |
+| duzy_dom | heurystyka | 11 z 45 | 4 parametry; głównie pralka S3 ↔ S2 i liczba tanich kamer w S2/S3 |
+
+Naruszeń oczekiwanej monotoniczności: 0 (we wszystkich scenariuszach rozwiązywanych pełnym przeszukaniem).
+
+### 9.3. Wnioski do kalibracji
+
+- **W1. Oś Z nie decyduje o przydziale dom7 w badanym zakresie.** Wagi ±50% i punkty skal ±2 pkt nie zmieniają
+  żadnej strefy (zmieniają J o ≤ 6%). O przydziale decydują: wzór I (`impact_k_divisor`, `impact_cap`,
+  `impact_core_bonus`), próg S1 i λ. Kalibrację warto zacząć od nich, a wagi kryteriów można uzasadniać
+  statusem M/R provisions (`docs/sources.md` §2) bez ryzyka przebudowy wyniku.
+- **W2. Próg S1 działa skokowo, a progi to Z urządzeń.** W dom7 przydział zmienia się dokładnie przy 5,35 (Smart TV),
+  7,05 (urządzenia Zigbee – poprawka P2 blokuje hub) i 8,0 (głośnik); każda wartość progu między 5,35 a 7,05 daje
+  ten sam wynik. Urządzenie tuż nad progiem jest punktem kruchym: w dom_monitoring Smart TV ma zapas 0,35 i
+  przekroczenie go (próg 6,5 albo −2 pkt dla `tls`, `auto` lub `unique`) przebudowuje 12 stref.
+- **W3. Bliskie remisy są tanie.** W dom_wifi i w dużym domu najmniejsze zaburzenia przenoszą pralkę (K = 4,
+  Z = 5,45) między S2 i S3; różnica J między tymi wariantami jest rzędu ułamka punktu. Taka zmiana nie oznacza
+  niestabilności modelu, ale w raporcie warto ją pokazywać jako „strefa do wyboru”.
+- **W4. Nasycenie I w dużych domach (do decyzji).** Współczynniki I (dzielnik 40, limit 3) pasują do domu
+  z ok. 20 urządzeniami: w dom7 po segmentacji żadne urządzenie nie osiąga limitu. W duzy_dom (53 urządzenia IoT)
+  limit osiąga 33 urządzenia – dołożenie kolejnego urządzenia do nasyconej strefy nic nie kosztuje jej członków,
+  więc optimum tworzy jedną dużą strefę S1 z kamerą zapisującą na NAS, przez co **38 z 53** urządzeń ma po
+  segmentacji drogę do Rdzenia. Przy `impact_k_divisor` = 60 nasycenie znika, a drogę do Rdzenia ma 8 urządzeń.
+  Możliwe poprawki (zmiana modelu – wymaga decyzji, testów i opisu tutaj): dzielnik zależny od wielkości systemu
+  (np. od ΣK wszystkich urządzeń IoT), łagodne nasycenie zamiast `min`, osobny składnik za drogę do Rdzenia.
+- **W5. Dosłowne „wyższe Z nie pogarsza strefy” nie zachodzi** (§9.4).
+
+### 9.4. Własności modelu sprawdzane testami
+
+`tests/test_properties.py` – na 16 losowych małych domach (stałe ziarna, pełne przeszukanie, więc wynik jest
+optimum) i na scenariuszach:
+
+| Własność | Dlaczego zachodzi |
+|---|---|
+| 0 ≤ Z ≤ 10, R ≥ 0, 0 ≤ I ≤ limit; S1 tylko przy Z ≥ próg; Zigbee w strefie huba | definicje |
+| R_efekt każdego urządzenia po segmentacji ≤ w płaskiej sieci | komponent po segmentacji ⊆ komponent w płaskiej sieci; droga do Rdzenia tylko przez wyjątek do NAS |
+| J* nie maleje z λ, liczba wyjątków nie rośnie, ryzyko nie maleje | dla λ₁ < λ₂ z optymalności: (λ₂ − λ₁)(f₂ − f₁) ≤ 0 |
+| J*(3 sieci) ≤ J*(2) ≤ J*(1) | strefy przy mniejszej liczbie sieci są podzbiorem |
+| wyższe Z urządzenia nie zwiększa J* i nie odbiera kandydata S1 | R maleje, zbiór dopuszczalny rośnie |
+| **urządzenie bardziej zaufane nie jest silniej izolowane**: przy wzroście Z (bez przekroczenia progu S1) jego I w optimum nie maleje | J = w·(1 + Iᵢ) + reszta, w = Rᵢ·Eᵢ maleje; z optymalności obu rozwiązań (w₁ − w₂)(I₁ − I₂) ≤ 0 |
+| `unknown` nie podnosi Z; lepsza wartość `tested` nie obniża Z | `unknown` → najgorszy poziom; Z rośnie z punktami |
+| przemnożenie wszystkich wag przez stałą nie zmienia wyniku | Z = Σ wᵢ·pᵢ / Σ wᵢ |
+| dodanie urządzenia nie zmniejsza J* | obcięcie przydziału nie zwiększa żadnego składnika J |
+| kolejność urządzeń i pomieszczenia nie zmieniają J* | pomieszczenie jest etykietą; kolejność rozstrzyga tylko remisy |
+| J* monotoniczne w parametrach z §9.1 | §9.1 (losowe domy; dom7 i dom_monitoring w testach `slow`) |
+
+Dosłowna wersja „wyższe Z nie przenosi urządzenia do strefy o mniejszym zaufaniu” (S1 → S2 → S3) **nie zachodzi**:
+na scenariuszach dom7 i pokazach (λ ∈ {0; 0,5; 1; 2; 3; 5}, 2–3 sieci, Z + 0,25…3) narusza ją 56 z 2640 przypadków,
+z tego część przy λ = 0, gdy etykiety stref są wymienne. Przykład (test `test_higher_z_can_move_valuable_target_out_of_s1`):
+dom7, λ = 0,5 – zamek z Z + 1 przechodzi z S1 do S2. Jego własne ryzyko maleje, ale K = 10 nadal podnosi I sąsiadów,
+więc optimum odsuwa cenny cel od strefy S1 (I zamka przy tym rośnie, zgodnie z własnością z tabeli). Model traktuje
+strefy jako grupy izolacji, a nie poziomy zaufania – S2 nie jest „gorsza” od S1, tylko ma inną politykę przepływów.
+Jeśli raport ma przedstawiać strefy jako poziomy zaufania, potrzebny jest dodatkowy warunek w modelu (do decyzji).
+
+## 10. Scenariusze i wydajność
+
+| Scenariusz | Urządzenia (IoT) | Sieci | Co sprawdza |
+|---|---|---|---|
+| `dom7.yaml` + 3 warianty | 20 (17) | 3 / 1 | studium przypadku i pokazy prototypu (test regresji) |
+| `mieszkanie.yaml` | 12 (10) | 2 | brak strefy S2; hub z dostępem przez chmurę |
+| `dom_wifi.yaml` | 14 (12) | 3 | brak huba i NAS – drogi do Rdzenia tylko w płaskiej sieci |
+| `dom_monitoring.yaml` | 17 (14) | 3 | wiele przepływów do NAS, E = 1 / 0,55 / 0,35, proweniencja `tested` (hipotetyczne pomiary) |
+| `duzy_dom.yaml` | 60 (53) | 3 | wydajność: ok. 5,6·10¹¹ kombinacji, tylko heurystyka |
+
+Czasy (Python 3.13, Windows, jeden rdzeń; orientacyjne): dom7 – 0,14 s (pełne przeszukanie 10 368 kombinacji);
+duzy_dom – 0,06 s (heurystyka), analiza z wrażliwością Z ± 1 i próbą weryfikacji – 3,6 s; dom 2× większy
+(118 urządzeń) – 0,3 s, 4× większy (234) – 1,3 s; `--sweep all` dla dom7 – ok. 30 s (≈ 270 rozwiązań).
+Jakość heurystyki w duzy_dom (bez pełnego przeszukania): 600 dodatkowych startów (30 ziaren × 20) przy
+λ ∈ {0; 0,5; 1; 2; 3} nie znalazło lepszego J; test `slow` sprawdza 10 ziaren × 10 startów.
+Testy wydajności (`tests/test_scenarios.py`) mają limity z dużym zapasem (5 s, 30 s, 60 s).
+
+Etap 2 przyspieszył też funkcję celu i pełne przeszukanie (krotki zamiast słowników, `itertools.product`
+w tej samej kolejności wyliczania) – bez zmiany wyników; test regresji z prototypem przechodzi bez zmian.

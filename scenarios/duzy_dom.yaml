@@ -1,0 +1,96 @@
+# Duży dom: 14 pomieszczeń, 60 urządzeń – scenariusz do sprawdzenia wydajności solvera.
+# Liczba kombinacji stref przy 3 sieciach to ok. 5,6·10^11, więc silnik używa wyłącznie przeszukiwania lokalnego
+# (pełne przeszukanie i weryfikacja są pomijane). Testy: tests/test_scenarios.py (czas, jakość heurystyki).
+# Scenariusz ilustracyjny (etap 2): urządzenia to archetypy z data/archetypes.yaml, nie konkretne produkty.
+
+name: Duży dom (14 pomieszczeń, 60 urządzeń)
+rubric: ../data/rubric.yaml
+archetypes: ../data/archetypes.yaml
+
+settings:
+  lambda: 1.0
+  iot_networks: 3
+
+rooms:
+  prz: Przedpokój
+  sal: Salon
+  jad: Jadalnia
+  kuc: Kuchnia
+  syp: Sypialnia
+  dz1: Pokój dziecka 1
+  dz2: Pokój dziecka 2
+  gos: Pokój gościnny
+  gab: Gabinet
+  la1: Łazienka na parterze
+  la2: Łazienka na piętrze
+  pra: Pralnia
+  gar: Garaż
+  ogr: Ogród
+
+devices:
+  # Rdzeń
+  - {id: nas, archetype: nas, room: gab}
+  - {id: laptop, archetype: pc, room: gab}
+  - {id: komputer_dziecko1, archetype: pc, room: dz1}
+  - {id: komputer_dziecko2, archetype: pc, room: dz2}
+  - {id: telefon_1, archetype: pc, room: sal}
+  - {id: telefon_2, archetype: pc, room: syp}
+  - {id: tablet, archetype: pc, room: sal}
+  # Hub i sieć Zigbee
+  - {id: hub, archetype: hub, room: sal, remote: none, local: true}
+  - {id: czujnik_drzwi, archetype: sensor, room: prz}
+  - {id: czujnik_salon, archetype: sensor, room: sal}
+  - {id: czujnik_kuchnia, archetype: sensor, room: kuc}
+  - {id: czujnik_sypialnia, archetype: sensor, room: syp}
+  - {id: czujnik_dziecko1, archetype: sensor, room: dz1}
+  - {id: czujnik_dziecko2, archetype: sensor, room: dz2}
+  - {id: czujnik_lazienka1, archetype: sensor, room: la1}
+  - {id: czujnik_lazienka2, archetype: sensor, room: la2}
+  - {id: czujnik_garaz, archetype: sensor, room: gar}
+  - {id: czujnik_ogrod, archetype: sensor, room: ogr}
+  - {id: lampa_salon_1, archetype: zb_bulb, room: sal}
+  - {id: lampa_salon_2, archetype: zb_bulb, room: sal}
+  - {id: lampa_jadalnia, archetype: zb_bulb, room: jad}
+  - {id: lampa_kuchnia, archetype: zb_bulb, room: kuc}
+  - {id: lampa_sypialnia, archetype: zb_bulb, room: syp}
+  - {id: lampa_dziecko1, archetype: zb_bulb, room: dz1}
+  - {id: lampa_dziecko2, archetype: zb_bulb, room: dz2}
+  - {id: lampa_goscinny, archetype: zb_bulb, room: gos}
+  - {id: lampa_przedpokoj, archetype: zb_bulb, room: prz}
+  - {id: lampa_lazienka1, archetype: zb_bulb, room: la1}
+  - {id: lampa_lazienka2, archetype: zb_bulb, room: la2}
+  # Zamki
+  - {id: zamek_wejscie, archetype: lock, room: prz}
+  - {id: zamek_garaz, archetype: lock, room: gar, remote: vpn, local: true}
+  # Kamery
+  - {id: kamera_wejscie, archetype: local_cam, room: prz, nas: true}
+  - {id: kamera_ogrod_1, archetype: local_cam, room: ogr, remote: vpn, local: true, nas: true}
+  - {id: kamera_ogrod_2, archetype: local_cam, room: ogr, remote: none, local: true, nas: true}
+  - {id: kamera_gabinet, archetype: local_cam, room: gab}
+  - {id: niania_1, archetype: cheap_cam, room: dz1}
+  - {id: niania_2, archetype: cheap_cam, room: dz2}
+  - {id: kamera_przedpokoj, archetype: cheap_cam, room: prz}
+  - {id: kamera_garaz, archetype: cheap_cam, room: gar}
+  - {id: kamera_kuchnia, archetype: cheap_cam, room: kuc}
+  # Oświetlenie Wi‑Fi
+  - {id: zarowka_przedpokoj, archetype: cheap_bulb, room: prz}
+  - {id: zarowka_jadalnia, archetype: cheap_bulb, room: jad}
+  - {id: zarowka_goscinny, archetype: cheap_bulb, room: gos}
+  - {id: zarowka_gabinet, archetype: cheap_bulb, room: gab}
+  - {id: zarowka_dziecko1, archetype: cheap_bulb, room: dz1}
+  - {id: zarowka_dziecko2, archetype: cheap_bulb, room: dz2}
+  - {id: zarowka_lazienka2, archetype: cheap_bulb, room: la2}
+  - {id: zarowka_pralnia, archetype: cheap_bulb, room: pra}
+  - {id: zarowka_garaz, archetype: cheap_bulb, room: gar}
+  - {id: zarowka_ogrod_1, archetype: cheap_bulb, room: ogr}
+  - {id: zarowka_ogrod_2, archetype: cheap_bulb, room: ogr}
+  # Multimedia i AGD
+  - {id: glosnik_salon, archetype: speaker, room: sal}
+  - {id: glosnik_kuchnia, archetype: speaker, room: kuc}
+  - {id: glosnik_sypialnia, archetype: speaker, room: syp}
+  - {id: glosnik_gabinet, archetype: speaker, room: gab}
+  - {id: glosnik_dziecko1, archetype: speaker, room: dz1}
+  - {id: tv_salon, archetype: tv, room: sal, nas: true}
+  - {id: tv_sypialnia, archetype: tv, room: syp}
+  - {id: tv_goscinny, archetype: tv, room: gos}
+  - {id: pralka, archetype: appliance, room: pra}

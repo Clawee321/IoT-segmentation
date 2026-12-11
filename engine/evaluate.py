@@ -77,6 +77,13 @@ class Problem:
         self.exc_count = {
             (i, z): len(self.exceptions(i, z)) for i in self.iot_order for z in self.zones
         }
+        # Krotki dla pętli funkcji celu: (K urządzenia IP) i (id, R·E, K, Zigbee, liczba wyjątków w strefie).
+        self.ip_K = tuple((i, m[i].K) for i in self.ip_iot)
+        self.terms = tuple(
+            (i, m[i].R * m[i].E, m[i].K, m[i].zigbee, {z: self.exc_count[(i, z)] for z in self.zones})
+            for i in self.iot_order
+        )
+        self.nas_K = m[self.nas].K if self.nas else 0.0
 
 
 @dataclass(frozen=True)
@@ -175,37 +182,31 @@ def objective(p: Problem, asg: Mapping[str, str]) -> float:
     jeśli hub jest w tej strefie; ujście = NAS, jeśli ktoś w strefie ma wyjątek do NAS.
     Równość z `evaluate(...).J` sprawdza test tests/test_graph.py dla wszystkich przydziałów dom7.
     """
-    m = p.metrics
     model = p.scenario.rubric.model
     div, cap, bonus = model.impact_k_divisor.value, model.impact_cap.value, model.impact_core_bonus.value
-    k_sum: dict[str, float] = {}
-    count: dict[str, int] = {}
-    for i in p.ip_iot:
-        z = asg[i]
-        k_sum[z] = k_sum.get(z, 0) + m[i].K
-        count[z] = count.get(z, 0) + 1
+    k_sum = dict.fromkeys(p.zones, 0.0)
+    for i, K in p.ip_K:
+        k_sum[asg[i]] += K
     hub_zone = asg[p.hub] if p.hub else None
     if hub_zone is not None:
         k_sum[hub_zone] += p.zigbee_K
-        count[hub_zone] += len(p.zigbee_ids)
     core_zones: set[str] = set()
     if p.nas:
         for i in p.nas_users:
             z = asg[i]
             if z not in core_zones:
                 core_zones.add(z)
-                k_sum[z] += m[p.nas].K
+                k_sum[z] += p.nas_K
     sr = 0.0
     sf = 0
-    for i in p.iot_order:
-        mi = m[i]
-        z = hub_zone if mi.zigbee else asg[i]
+    for i, w, K, zigbee, exc in p.terms:
+        z = hub_zone if zigbee else asg[i]
         if z is None:  # Zigbee bez huba
-            sr += mi.R * mi.E * (1 + 0)
+            sr += w * (1 + 0)
             continue
-        I = min(cap, (k_sum[z] - mi.K) / div + (bonus if z in core_zones else 0))
-        sr += mi.R * mi.E * (1 + I)
-        sf += p.exc_count[(i, z)]
+        I = min(cap, (k_sum[z] - K) / div + (bonus if z in core_zones else 0))
+        sr += w * (1 + I)
+        sf += exc[z]
     return sr + p.lam * sf
 
 

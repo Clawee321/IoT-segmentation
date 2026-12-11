@@ -1,0 +1,32 @@
+# Mieszkanie dwupokojowe: mały system, router z dwiema sieciami IoT (S1 i S3 – brak strefy lokalnej S2), bez NAS.
+# Sprawdza: przydział bez S2, hub z dostępem przez chmurę (remote: relay) i mała sieć Zigbee.
+# Scenariusz ilustracyjny (etap 2): urządzenia to archetypy z data/archetypes.yaml, nie konkretne produkty.
+
+name: Mieszkanie dwupokojowe
+rubric: ../data/rubric.yaml
+archetypes: ../data/archetypes.yaml
+
+settings:
+  lambda: 1.0
+  iot_networks: 2
+
+rooms:
+  prz: Przedpokój
+  dzi: Pokój dzienny
+  syp: Sypialnia
+  kuc: Kuchnia
+  laz: Łazienka
+
+devices:
+  - {id: zamek, archetype: lock, room: prz}
+  - {id: telefon, archetype: pc, room: dzi}
+  - {id: laptop, archetype: pc, room: dzi}
+  - {id: tv, archetype: tv, room: dzi}
+  - {id: glosnik, archetype: speaker, room: kuc}
+  - {id: kamera_zwierzeta, archetype: cheap_cam, room: dzi}
+  - {id: zarowka_dzienny, archetype: cheap_bulb, room: dzi}
+  - {id: zarowka_sypialnia, archetype: cheap_bulb, room: syp}
+  - {id: pralka, archetype: appliance, room: laz}
+  - {id: hub, archetype: hub, room: dzi, remote: relay, local: true}
+  - {id: czujnik_drzwi, archetype: sensor, room: prz}
+  - {id: lampa_sypialnia, archetype: zb_bulb, room: syp}

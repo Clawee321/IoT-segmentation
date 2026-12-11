@@ -33,11 +33,14 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
 - Przydział: przeszukiwanie lokalne z wieloma startami; weryfikacja pełnym przeszukaniem.
 - Silnik (`engine/`) wprowadza poprawki P1–P5 względem prototypu, przełączane w `data/rubric.yaml`
   (`model.options`); opis i wpływ na dom7: `docs/model.md`, sekcja „Różnice względem prototypu”.
+- Etap 2 (wrażliwość i kalibracja): `engine/experiments.py` (`--sweep`), własności modelu w `tests/test_properties.py`,
+  wnioski W1–W5 w `docs/model.md` §9. Współczynniki nie zostały zmienione – nadal ZAŁOŻENIE.
+  Dosłowne „wyższe Z nie pogarsza strefy” NIE zachodzi (§9.4); zachodzi: bardziej zaufane urządzenie nie jest silniej izolowane.
 
 ## Struktura repozytorium (docelowa)
-- `engine/` – czysty silnik bez UI (schemat, punktacja, graf, solver, przepływy, eksporty)
+- `engine/` – czysty silnik bez UI (schemat, punktacja, graf, solver, przepływy, eksporty, eksperymenty)
 - `data/rubric.yaml`, `data/archetypes.yaml` – wiedza frameworku (dane, nie kod)
-- `scenarios/` – konfiguracje domów (dom7.yaml + warianty)
+- `scenarios/` – konfiguracje domów (dom7.yaml + warianty; mieszkanie, dom_wifi, dom_monitoring, duzy_dom – `docs/model.md` §10)
 - `tests/` – testy jednostkowe i scenariuszowe
 - `app/` – GUI
 - `docs/` – dokumentacja projektu
@@ -48,6 +51,7 @@ Stos: Python ≥ 3.11, PyYAML, pytest. Środowisko w `.venv` (Windows: `.venv\Sc
 - Instalacja: `python -m venv .venv` i `.venv\Scripts\python.exe -m pip install -e ".[dev]"`
 - Testy: `.venv\Scripts\python.exe -m pytest` (bez wolnych: `-m "not slow"`)
 - Analiza: `.venv\Scripts\python.exe -m engine scenarios/dom7.yaml [--format md|csv|json|nft] [--lam 1] [--networks 3] [--verify] [--sensitivity] [--prototype-compat] [-o plik]`
+- Wrażliwość na współczynniki: `... -m engine scenarios/dom7.yaml --sweep PARAM [--values 0.02:0.12:0.01]` | `--sweep all` | `--sweep a,b` | `--sweep list` (formaty md|csv|json)
 - Regeneracja wyników referencyjnych prototypu (wymaga Node): `node tools/extract_prototype_reference.mjs`
 
 ## Konwencje

@@ -2,7 +2,7 @@
 
 Stan weryfikacji: 2026-12-11. Każde odwołanie w tabelach sprawdzono z tekstem dokumentu wymienionego
 w bibliografii, chyba że kolumna „Status” mówi inaczej. Wartości liczbowe modelu (wagi, punkty,
-współczynniki) **nie** pochodzą z tych źródeł i pozostają ZAŁOŻENIEM (kalibracja: etap 2).
+współczynniki) **nie** pochodzą z tych źródeł i pozostają ZAŁOŻENIEM (wrażliwość wyniku na nie: `docs/model.md` §9).
 
 ## 1. Bibliografia
 
@@ -35,7 +35,7 @@ Kolumna M/R: status z tabeli B.1 normy (M – obowiązkowe, R – rekomendacja; 
 | `res` działanie bez internetu | §5.9 Make systems resilient to outages | 5.9-1, 5.9-2 | R, R | grupy 5.9-1, 5.9-2 | §6.51, §6.52 | zał. I cz. I pkt 2 lit. h |
 
 Przypisanie provisions do poziomów skali (pole `note` w `data/rubric.yaml`) jest **interpretacją
-autorów** – norma nie definiuje poziomów 0–10. Status M/R może posłużyć przy kalibracji wag (etap 2):
+autorów** – norma nie definiuje poziomów 0–10. Status M/R może posłużyć przy kalibracji wag (analiza wrażliwości: wagi ±50% nie zmieniają przydziału dom7 – `docs/model.md` §9.3, W1):
 obecnie najniższą wagę (0,10) ma `res`, którego provisions są wyłącznie rekomendacjami (R).
 
 Przydatne dla modelu fragmenty V3.1.3 (sprawdzone):

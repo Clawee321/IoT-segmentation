@@ -1,0 +1,36 @@
+# Dom bez Zigbee i bez NAS: wyłącznie urządzenia Wi‑Fi, trzy sieci IoT.
+# Sprawdza: system bez huba (brak dziedziczenia stref) i bez ujścia do Rdzenia przez NAS – drogi do Rdzenia
+# istnieją tylko w płaskiej sieci, więc segmentacja usuwa je w całości.
+# Scenariusz ilustracyjny (etap 2): urządzenia to archetypy z data/archetypes.yaml, nie konkretne produkty.
+
+name: Dom bez Zigbee i NAS – same urządzenia Wi‑Fi
+rubric: ../data/rubric.yaml
+archetypes: ../data/archetypes.yaml
+
+settings:
+  lambda: 1.0
+  iot_networks: 3
+
+rooms:
+  prz: Przedpokój
+  sal: Salon
+  kuc: Kuchnia
+  syp: Sypialnia
+  gab: Gabinet
+  gar: Garaż
+
+devices:
+  - {id: zamek, archetype: lock, room: prz}
+  - {id: kamera_wejscie, archetype: cheap_cam, room: prz}
+  - {id: kamera_garaz, archetype: cheap_cam, room: gar}
+  - {id: kamera_podjazd, archetype: local_cam, room: gar, remote: vpn, local: true}
+  - {id: glosnik_salon, archetype: speaker, room: sal}
+  - {id: glosnik_kuchnia, archetype: speaker, room: kuc}
+  - {id: tv, archetype: tv, room: sal}
+  - {id: zarowka_salon, archetype: cheap_bulb, room: sal}
+  - {id: zarowka_kuchnia, archetype: cheap_bulb, room: kuc}
+  - {id: zarowka_sypialnia, archetype: cheap_bulb, room: syp}
+  - {id: zarowka_gabinet, archetype: cheap_bulb, room: gab}
+  - {id: pralka, archetype: appliance, room: kuc}
+  - {id: telefon, archetype: pc, room: sal}
+  - {id: laptop, archetype: pc, room: gab}

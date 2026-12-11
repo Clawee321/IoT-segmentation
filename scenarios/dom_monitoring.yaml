@@ -1,0 +1,46 @@
+# Dom z monitoringiem: kilka kamer z zapisem na NAS (różne tryby dostępu zdalnego) i egzemplarze sprawdzone pomiarem.
+# Sprawdza: wiele przepływów do NAS (wyjątki i drogi do Rdzenia), wpływ E (relay / VPN / brak) oraz proweniencję
+# `tested` – nadpisania egzemplarza w `overrides` zmieniają Z i pewność oceny.
+#
+# UWAGA: wartości w `overrides` są HIPOTETYCZNYMI wynikami pomiarów, wpisanymi tylko po to, by pokazać działanie
+# proweniencji `tested` (podniesienie i obniżenie Z względem archetypu). Nie są to dane z rzeczywistych testów.
+# Scenariusz ilustracyjny (etap 2): urządzenia to archetypy z data/archetypes.yaml, nie konkretne produkty.
+
+name: Dom z monitoringiem i NAS
+rubric: ../data/rubric.yaml
+archetypes: ../data/archetypes.yaml
+
+settings:
+  lambda: 1.0
+  iot_networks: 3
+
+rooms:
+  prz: Przedpokój
+  sal: Salon
+  kuc: Kuchnia
+  syp: Sypialnia
+  gab: Gabinet
+  gar: Garaż
+  ogr: Ogród
+
+devices:
+  - {id: nas, archetype: nas, room: gab}
+  - {id: laptop, archetype: pc, room: gab}
+  - {id: telefon, archetype: pc, room: sal}
+  - {id: kamera_wejscie, archetype: local_cam, room: prz, remote: vpn, local: true, nas: true}
+  - {id: kamera_garaz, archetype: local_cam, room: gar, remote: none, local: true, nas: true}
+  - {id: kamera_ogrod, archetype: local_cam, room: ogr, remote: relay, nas: true}
+  # Hipotetyczny pomiar: hasło unikalne dla egzemplarza, szyfrowana część komunikacji (archetyp: uniwersalne, nieznane).
+  - {id: kamera_salon, archetype: cheap_cam, room: sal, overrides: {cred: unique, enc: partial}}
+  # Hipotetyczny pomiar: więcej usług sieciowych niż zakłada archetyp (Z spada z 9,1 do 8,5).
+  - {id: zamek, archetype: lock, room: prz, overrides: {surf: some}}
+  - {id: hub, archetype: hub, room: sal, remote: none, local: true}
+  # Hipotetyczny pomiar: automatyczne aktualizacje (Z rośnie z 5,35 do 6,35 – powyżej progu S1).
+  - {id: tv, archetype: tv, room: sal, nas: true, overrides: {upd: auto}}
+  - {id: glosnik, archetype: speaker, room: kuc}
+  - {id: czujnik_drzwi, archetype: sensor, room: prz}
+  - {id: czujnik_garaz, archetype: sensor, room: gar}
+  - {id: czujnik_ogrod, archetype: sensor, room: ogr}
+  - {id: czujnik_sypialnia, archetype: sensor, room: syp}
+  - {id: lampa_salon, archetype: zb_bulb, room: sal}
+  - {id: lampa_sypialnia, archetype: zb_bulb, room: syp}

@@ -6,6 +6,7 @@ dokładnie jak prototyp – dzięki temu wyniki są porównywalne 1:1.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from typing import Callable, Mapping
 
@@ -118,18 +119,16 @@ def exhaustive(p: Problem, limit: int) -> ExhaustiveResult:
     N = combinations(p)
     if N > limit:
         return ExhaustiveResult(N=N, skipped=True)
-    asg: dict[str, str] = {}
     best_j = float("inf")
     best: dict[str, str] | None = None
-    for c in range(N):
-        r = c
-        for i in p.movable:
-            L = p.candidates[i]
-            asg[i] = L[r % len(L)]
-            r //= len(L)
+    # Kombinacja c ma cyfrę urządzenia k w systemie mieszanym, pierwsze urządzenie zmienia się najszybciej;
+    # product() zmienia najszybciej ostatni element, więc wyliczamy po odwróconej liście urządzeń.
+    rev = p.movable[::-1]
+    for combo in itertools.product(*(p.candidates[i] for i in rev)):
+        asg = dict(zip(rev, combo))
         j = _J(p, asg)
         if j < best_j - EPS:
-            best_j, best = j, dict(asg)
+            best_j, best = j, {i: asg[i] for i in p.movable}
     return ExhaustiveResult(N=N, skipped=False, best_J=best_j, best=best)
 
 
