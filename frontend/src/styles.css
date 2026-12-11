@@ -73,6 +73,8 @@ main { max-width: 1480px; margin: 0 auto; padding: 1.25rem 1.5rem 2rem; transiti
   border-bottom: 3px solid transparent; margin-bottom: -1px; display: flex; align-items: center; gap: 0.4rem;
 }
 .tabs a:hover { color: var(--text); }
+.tab-icon { flex: none; opacity: 0.85; }
+.tabs a.on .tab-icon { opacity: 1; }
 .tabs a.on { color: var(--primary); border-bottom-color: var(--primary); }
 .tab-badge { background: var(--bad-soft); color: var(--bad); font-size: 0.75rem; border-radius: 999px; padding: 0 0.45rem; font-weight: 700; }
 .tab-body { min-height: 50vh; }

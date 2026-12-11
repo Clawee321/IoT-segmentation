@@ -1,8 +1,11 @@
 // Interfejs frameworku segmentacji sieci smart home. NIE liczy modelu: edytuje konfigurację domu (scenariusz),
 // wysyła ją do API (silnik `engine`) i wyświetla wynik. Opis: docs/frontend.md.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeftRight, Cpu, Download, LayoutDashboard, Network, SlidersHorizontal, type LucideIcon,
+} from "lucide-react";
 import { api, ApiError } from "./api";
-import { AppContext, TABS, useRoute, type AppState } from "./state";
+import { AppContext, TABS, useRoute, type AppState, type TabId } from "./state";
 import type { Archetype, Rubric, ScenarioInfo, ScenarioRaw, View } from "./types";
 import { sameRaw } from "./lib/config";
 import { count } from "./lib/format";
@@ -16,6 +19,14 @@ import { Config } from "./views/Config";
 import { Export } from "./views/Export";
 
 const DEFAULT_SCENARIO = "dom_rodzinny";
+const TAB_ICONS: Record<TabId, LucideIcon> = {
+  przeglad: LayoutDashboard,
+  schemat: Network,
+  urzadzenia: Cpu,
+  przeplywy: ArrowLeftRight,
+  konfiguracja: SlidersHorizontal,
+  eksport: Download,
+};
 const NETWORKS = [1, 2, 3].map((n) => ({
   value: n, label: String(n),
   title: { 1: "Strefy IoT: S3 (reguła R7)", 2: "Strefy IoT: S1, S3 (reguła R7)", 3: "Strefy IoT: S1, S2, S3" }[n],
@@ -124,13 +135,17 @@ export function App() {
           </p>
         </div>
         <nav className="tabs" role="tablist">
-          {TABS.map((t) => (
+          {TABS.map((t) => {
+            const Icon = TAB_ICONS[t.id];
+            return (
             <a key={t.id} role="tab" aria-selected={route.tab === t.id} className={route.tab === t.id ? "on" : ""}
               href={`#/${t.id}${route.device ? `?d=${encodeURIComponent(route.device)}` : ""}`}>
+              <Icon className="tab-icon" size={18} strokeWidth={2} aria-hidden />
               {t.label}
               {t.id === "przeplywy" && s.pairs + s.core_reach > 0 && <span className="tab-badge">{s.pairs + s.core_reach}</span>}
             </a>
-          ))}
+            );
+          })}
         </nav>
         {errors.length > 0 && <ErrorList title="Konfiguracja nie przeszła walidacji silnika – pokazany jest ostatni poprawny wynik:" errors={errors} />}
         <div className="tab-body">
