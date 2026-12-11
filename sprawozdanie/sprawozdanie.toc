@@ -1,0 +1,53 @@
+\babel@toc {polish}{}\relax 
+\contentsline {section}{Wykaz symboli, oznaczeń i skrótów}{5}{Doc-Start}%
+\contentsline {section}{\numberline {1}Wstęp}{7}{section.1}%
+\contentsline {section}{\numberline {2}Segmentacja sieci IoT -- podstawy i źródła}{9}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Warstwy systemu IoT i punkt egzekwowania polityki}{9}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Wymagania bezpieczeństwa urządzeń -- ETSI EN 303 645}{9}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Kontrakty przepływów -- MUD i NIST SP 1800-15}{9}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Regulacje -- Cyber Resilience Act}{10}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Wnioski dla projektu}{10}{subsection.2.5}%
+\contentsline {section}{\numberline {3}Założenia i dane wejściowe frameworku}{11}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Trzy rodzaje danych wejściowych}{11}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Proweniencja atrybutów}{11}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Strefy i polityka ruchu}{11}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Metodyka podziału urządzeń na strefy}{13}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Przebieg algorytmu}{13}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Ocena zaufania $Z$}{13}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Blokady -- wymagania obowiązkowe}{14}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Konsekwencje przejęcia $K$ i kategorie danych}{14}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}Klasyfikacja urządzenia}{15}{subsection.4.5}%
+\contentsline {subsection}{\numberline {4.6}Wymagane przepływy danych}{15}{subsection.4.6}%
+\contentsline {subsection}{\numberline {4.7}Reguły przydziału R0--R7}{16}{subsection.4.7}%
+\contentsline {paragraph}{Hub i najsłabsze ogniwo.}{16}{paragraph*.8}%
+\contentsline {paragraph}{Niezmiennik.}{17}{paragraph*.9}%
+\contentsline {paragraph}{Blisko progu.}{17}{paragraph*.10}%
+\contentsline {subsection}{\numberline {4.8}Reguły przepływów F1--F7}{17}{subsection.4.8}%
+\contentsline {subsection}{\numberline {4.9}Miara efektu -- ścieżki ataku}{18}{subsection.4.9}%
+\contentsline {subsection}{\numberline {4.10}Od czego faktycznie zależy strefa urządzenia}{19}{subsection.4.10}%
+\contentsline {section}{\numberline {5}Implementacja}{21}{section.5}%
+\contentsline {section}{\numberline {6}Studium przypadków -- działanie algorytmu na scenariuszach}{23}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Scenariusz referencyjny -- dom rodzinny z monitoringiem i NAS}{24}{subsection.6.1}%
+\contentsline {paragraph}{Konfiguracja.}{24}{paragraph*.15}%
+\contentsline {paragraph}{Krok 1 -- ocena i klasyfikacja.}{24}{paragraph*.16}%
+\contentsline {paragraph}{Krok 2 -- wymagane przepływy.}{24}{paragraph*.17}%
+\contentsline {paragraph}{Krok 3 -- przydział stref.}{24}{paragraph*.18}%
+\contentsline {paragraph}{Krok 4 -- decyzje o przepływach.}{24}{paragraph*.21}%
+\contentsline {paragraph}{Krok 5 -- efekt segmentacji.}{26}{paragraph*.23}%
+\contentsline {subsection}{\numberline {6.2}Kawalerka na wynajem -- jedna sieć IoT}{27}{subsection.6.2}%
+\contentsline {paragraph}{Konfiguracja.}{27}{paragraph*.25}%
+\contentsline {paragraph}{Krok 1 -- ocena.}{27}{paragraph*.26}%
+\contentsline {paragraph}{Krok 2 -- przydział.}{27}{paragraph*.27}%
+\contentsline {paragraph}{Krok 3 -- przepływy.}{27}{paragraph*.29}%
+\contentsline {paragraph}{Krok 4 -- efekt.}{27}{paragraph*.30}%
+\contentsline {subsection}{\numberline {6.3}Mieszkanie z rozbudowaną siecią Zigbee -- najsłabsze ogniwo}{28}{subsection.6.3}%
+\contentsline {paragraph}{Konfiguracja.}{28}{paragraph*.31}%
+\contentsline {paragraph}{Krok 1 -- ocena.}{28}{paragraph*.32}%
+\contentsline {paragraph}{Krok 2 -- przydział huba.}{28}{paragraph*.33}%
+\contentsline {paragraph}{Krok 3 -- przepływy.}{29}{paragraph*.35}%
+\contentsline {paragraph}{Krok 4 -- efekt.}{29}{paragraph*.36}%
+\contentsline {subsection}{\numberline {6.4}Warianty -- jak zmiana jednego parametru zmienia podział}{29}{subsection.6.4}%
+\contentsline {section}{\numberline {7}Ograniczenia modelu}{31}{section.7}%
+\contentsline {section}{\numberline {8}Podsumowanie i wnioski}{33}{section.8}%
+\contentsline {section}{Załączniki}{35}{Item.18}%
+\contentsline {section}{Literatura}{37}{lstnumber.26}%
