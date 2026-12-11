@@ -36,22 +36,28 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
 - Etap 2 (wrażliwość i kalibracja): `engine/experiments.py` (`--sweep`), własności modelu w `tests/test_properties.py`,
   wnioski W1–W5 w `docs/model.md` §9. Współczynniki nie zostały zmienione – nadal ZAŁOŻENIE.
   Dosłowne „wyższe Z nie pogarsza strefy” NIE zachodzi (§9.4); zachodzi: bardziej zaufane urządzenie nie jest silniej izolowane.
+- Etap 3 (API): FastAPI w `app/` – cienka warstwa nad silnikiem (bez logiki modelu), opis w `docs/api.md`.
+  `app/service.py` nie zależy od FastAPI; testy `tests/test_api.py` porównują odpowiedzi API z wynikiem silnika.
+- Etap 4 (frontend): pliki statyczne `app/static/` (HTML + CSS + czysty JS, bez budowania i CDN) pod `/ui/`, opis `docs/frontend.md`.
+  Frontend NIE liczy modelu – edytuje scenariusz i wyświetla odpowiedzi API; kontrakt pól pilnuje `tests/test_frontend.py`
+  (zmiana struktury odpowiedzi API → aktualizacja `app.js` i tego testu). Strefy w kolorach kategorialnych, nie jako ranking.
 
 ## Struktura repozytorium (docelowa)
 - `engine/` – czysty silnik bez UI (schemat, punktacja, graf, solver, przepływy, eksporty, eksperymenty)
 - `data/rubric.yaml`, `data/archetypes.yaml` – wiedza frameworku (dane, nie kod)
 - `scenarios/` – konfiguracje domów (dom7.yaml + warianty; mieszkanie, dom_wifi, dom_monitoring, duzy_dom – `docs/model.md` §10)
 - `tests/` – testy jednostkowe i scenariuszowe
-- `app/` – GUI
+- `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`, warstwa usług `service.py`) i frontend `app/static/`
 - `docs/` – dokumentacja projektu
 - `prototype/` – prototyp referencyjny (nie rozwijać, tylko porównywać wyniki)
 
 ## Polecenia
-Stos: Python ≥ 3.11, PyYAML, pytest. Środowisko w `.venv` (Windows: `.venv\Scripts\python.exe`).
+Stos: Python ≥ 3.11, PyYAML, pytest; API: FastAPI + uvicorn (dodatek `[api]`, testy: httpx2). Środowisko w `.venv` (Windows: `.venv\Scripts\python.exe`).
 - Instalacja: `python -m venv .venv` i `.venv\Scripts\python.exe -m pip install -e ".[dev]"`
 - Testy: `.venv\Scripts\python.exe -m pytest` (bez wolnych: `-m "not slow"`)
 - Analiza: `.venv\Scripts\python.exe -m engine scenarios/dom7.yaml [--format md|csv|json|nft] [--lam 1] [--networks 3] [--verify] [--sensitivity] [--prototype-compat] [-o plik]`
 - Wrażliwość na współczynniki: `... -m engine scenarios/dom7.yaml --sweep PARAM [--values 0.02:0.12:0.01]` | `--sweep all` | `--sweep a,b` | `--sweep list` (formaty md|csv|json)
+- API + frontend: `.venv\Scripts\python.exe -m app [--port 8000] [--reload]` → http://127.0.0.1:8000/ (GUI), /docs (OpenAPI)
 - Regeneracja wyników referencyjnych prototypu (wymaga Node): `node tools/extract_prototype_reference.mjs`
 
 ## Konwencje

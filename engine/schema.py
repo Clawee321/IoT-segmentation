@@ -558,6 +558,14 @@ def _merge_scenario(raw: dict[str, Any], base_dir: Path, seen: tuple[Path, ...])
     return merged
 
 
+def merge_scenario(raw: Mapping[str, Any], base_dir: str | Path) -> dict[str, Any]:
+    """Rozwija `extends` w scenariuszu podanym jako słownik (np. z API); plik bazowy względem `base_dir`.
+
+    Wynik można przekazać do `build_scenario`. Bez `extends` zwraca kopię słownika.
+    """
+    return _merge_scenario(dict(raw), Path(base_dir).resolve(), ())
+
+
 def load_scenario(path: str | Path) -> Scenario:
     """Wczytuje scenariusz (konfigurację domu) razem z rubryką i archetypami."""
     path = Path(path).resolve()

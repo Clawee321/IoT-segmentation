@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Segmentacja sieci smart home</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' fill='%234a4a55'/%3E%3Crect x='9' y='1' width='6' height='6' fill='%23257de0'/%3E%3Crect x='1' y='9' width='6' height='6' fill='%23f47230'/%3E%3Crect x='9' y='9' width='6' height='6' fill='%2300b894'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <div class="hd">
+    <div>
+      <h1>Segmentacja sieci smart home</h1>
+      <p class="sub">Konfiguracja domu → ocena urządzeń → strefy sieci → dozwolone przepływy. Wszystkie wyniki liczy silnik
+        frameworku przez API; współczynniki oznaczone jako ZAŁOŻENIE nie są skalibrowane.</p>
+    </div>
+    <div class="ctl">
+      <label for="scn-base">Scenariusz<select id="scn-base"></select></label>
+      <label class="lam" for="lam"><span>Waga tarcia λ: <b id="lam-out">–</b></span>
+        <input id="lam" type="range" min="0" max="3" step="0.1" value="1">
+        <span class="ends"><span>bezpieczeństwo</span><span>wygoda</span></span></label>
+      <label for="nets">Sieci IoT na routerze<select id="nets"></select></label>
+      <label class="ck" for="compat"><input type="checkbox" id="compat"> Zgodność z prototypem (bez P1–P5)</label>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="btns">
+      <button data-act="snap" id="b-snap">Zapisz jako wariant A</button>
+      <button data-act="clrsnap" id="b-clrsnap">Usuń wariant A</button>
+      <button data-act="undo" id="b-undo">Cofnij</button>
+      <button data-act="export-scn">Eksport scenariusza</button>
+      <button data-act="import">Import scenariusza</button>
+      <input type="file" id="imp" accept=".json,application/json" hidden>
+      <a class="lnk" href="/docs" target="_blank" rel="noopener">Dokumentacja API</a>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Widoki"></nav>
+</header>
+<main class="band" id="main"><p class="mu">Ładowanie danych frameworku…</p></main>
+<div class="tip" id="tip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

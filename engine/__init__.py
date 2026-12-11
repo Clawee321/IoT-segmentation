@@ -11,10 +11,13 @@ Przykład:
 
 from .exports import to_csv, to_dict, to_json, to_markdown, to_nftables
 from .results import Analysis, analyze
-from .schema import ModelOptions, Provenance, Scenario, SchemaError, load_archetypes, load_rubric, load_scenario
+from .schema import (
+    ModelOptions, Provenance, Scenario, SchemaError, build_scenario, load_archetypes, load_rubric, load_scenario,
+    merge_scenario,
+)
 
 __all__ = [
     "Analysis", "ModelOptions", "Provenance", "Scenario", "SchemaError",
-    "analyze", "load_archetypes", "load_rubric", "load_scenario",
+    "analyze", "build_scenario", "load_archetypes", "load_rubric", "load_scenario", "merge_scenario",
     "to_csv", "to_dict", "to_json", "to_markdown", "to_nftables",
 ]

@@ -10,10 +10,14 @@ requires-python = ">=3.11"
 dependencies = ["pyyaml>=6"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+api = ["fastapi>=0.167", "uvicorn>=0.30"]
+dev = ["pytest>=8", "httpx2>=2.18", "iot-segmentation[api]"]
 
 [tool.setuptools]
-packages = ["engine"]
+packages = ["engine", "app"]
+
+[tool.setuptools.package-data]
+app = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
