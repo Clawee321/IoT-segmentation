@@ -19,42 +19,42 @@ def test_number_formatting_matches_javascript():
         "wyjątek", "wyjątki", "wyjątków", "wyjątków", "wyjątki"]
 
 
-def test_markdown_extended(dom7):
-    md = to_markdown(analyze(dom7, with_verification=True))
+def test_markdown_extended(ref):
+    md = to_markdown(analyze(ref, with_verification=True))
     assert md.startswith("# Segmentacja domu IoT – raport")
     assert "## Metoda przydziału" in md
     assert "przydział optymalny" in md
     assert "## Wartości oznaczone jako ZAŁOŻENIE" in md
 
 
-def test_csv_shape(dom7):
-    an = analyze(dom7)
+def test_csv_shape(ref):
+    an = analyze(ref)
     lines = to_csv(an).splitlines()
     assert lines[0].startswith("urzadzenie;pomieszczenie;archetyp")
     assert len(lines) == 1 + an.kpis.iot_devices
     assert all(len(line.split(";")) == 12 for line in lines)
 
 
-def test_nftables_contains_exceptions(dom7):
-    nft = to_nftables(analyze(dom7))
+def test_nftables_contains_exceptions(ref):
+    nft = to_nftables(analyze(ref))
     assert nft.startswith("# Strefy: C=vlan10, S1=vlan20, S2=vlan30, S3=vlan40")
     assert "policy drop;" in nft
     assert 'iifname "vlan10" oifname "vlan40" drop' in nft
     assert "tcp dport 445" in nft
 
 
-def test_json_roundtrip(dom7):
-    an = analyze(dom7, with_verification=True)
+def test_json_roundtrip(ref):
+    an = analyze(ref, with_verification=True)
     data = json.loads(to_json(an))
     assert data["assignment"] == an.assignment
     assert data["kpis"]["exceptions"] == an.kpis.exceptions
     assert data["verification"]["differing"] == []
     tv = next(d for d in data["devices"] if d["id"] == "tv")
-    assert tv["zone"] == "S2" and tv["reachable"] == ["nas"]
+    assert tv["zone"] == "S2" and sorted(tv["reachable"]) == ["kamera_ogrod", "kamera_wejscie", "nas"]
 
 
-def test_explain(dom7):
-    an = analyze(dom7)
+def test_explain(ref):
+    an = analyze(ref)
     ex = an.explain("niania")
     assert ex["zone"] == "S3"
     assert len(ex["criteria"]) == 6
@@ -82,12 +82,12 @@ def test_explain_sources():
     assert "5.1-1" in cred["level_note"] and "Hipoteza" in cred["attribute_note"]
 
 
-def test_deterministic_outputs(dom7):
-    assert to_json(analyze(dom7)) == to_json(analyze(dom7))
+def test_deterministic_outputs(ref):
+    assert to_json(analyze(ref)) == to_json(analyze(ref))
 
 
 def test_cli(capsys):
-    assert main([str(SCENARIOS / "dom7.yaml"), "--format", "csv"]) == 0
+    assert main([str(SCENARIOS / "dom_rodzinny.yaml"), "--format", "csv"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("urzadzenie;")
 

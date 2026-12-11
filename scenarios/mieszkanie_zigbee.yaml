@@ -1,0 +1,45 @@
+# Mieszkanie z rozbudowaną siecią Zigbee – hub jako punkt koncentracji (dwie sieci IoT: S1 i S3, bez S2).
+#
+# Problem: hub i jego urządzenia Zigbee tworzą jedną jednostkę izolacji (Zigbee dziedziczy strefę huba), więc
+# hub skupia funkcje wielu urządzeń (duże ΣK) i jest celem o dużym wpływie I. Hub ma dostęp zdalny przez chmurę
+# (E = 1). Jeden czujnik starszej generacji ma ocenę poniżej progu S1 – a hub może trafić do S1 tylko wtedy,
+# gdy wszystkie jego urządzenia Zigbee spełniają próg (poprawka P2). Bez strefy S2 alternatywą jest kwarantanna S3,
+# gdzie aplikacja lokalna huba wymaga wyjątku z Rdzenia.
+#
+# UWAGA: `overrides` czujnika starszej generacji to HIPOTETYCZNY wynik pomiaru (brak aktualizacji OTA i kontaktu
+# do zgłaszania podatności), wpisany, by pokazać działanie poprawki P2. Nie są to dane z rzeczywistych testów.
+# Urządzenia to archetypy z data/archetypes.yaml, nie konkretne produkty.
+
+name: Mieszkanie z rozbudowanym Zigbee – dwie sieci IoT
+rubric: ../data/rubric.yaml
+archetypes: ../data/archetypes.yaml
+
+settings:
+  lambda: 1.0
+  iot_networks: 2
+
+rooms:
+  prz: Przedpokój
+  dzi: Pokój dzienny
+  syp: Sypialnia
+  kuc: Kuchnia
+  laz: Łazienka
+
+devices:
+  - {id: telefon, archetype: pc, room: dzi}
+  - {id: tablet, archetype: pc, room: syp}
+  - {id: hub, archetype: hub, room: dzi, remote: relay, local: true}
+  - {id: czujnik_drzwi, archetype: sensor, room: prz}
+  - {id: czujnik_okno_dzienny, archetype: sensor, room: dzi}
+  - {id: czujnik_okno_sypialnia, archetype: sensor, room: syp}
+  - {id: czujnik_ruchu, archetype: sensor, room: prz}
+  - {id: czujnik_zalania, archetype: sensor, room: laz}
+  # Hipotetyczny pomiar: brak aktualizacji OTA i kontaktu do zgłoszeń (Z spada z 7,05 do 5,5 – poniżej progu S1).
+  - {id: czujnik_kuchnia_stary, archetype: sensor, room: kuc, overrides: {upd: none, vuln: absent}}
+  - {id: lampa_dzienny, archetype: zb_bulb, room: dzi}
+  - {id: lampa_sypialnia, archetype: zb_bulb, room: syp}
+  - {id: lampa_kuchnia, archetype: zb_bulb, room: kuc}
+  - {id: lampa_przedpokoj, archetype: zb_bulb, room: prz}
+  - {id: tv, archetype: tv, room: dzi}
+  - {id: glosnik, archetype: speaker, room: kuc}
+  - {id: kamera_przedpokoj, archetype: cheap_cam, room: prz}

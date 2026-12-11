@@ -69,7 +69,7 @@ class ScenarioIn(_Strict):
         populate_by_name=True,
         json_schema_extra={
             "examples": [
-                {"extends": "dom7", "modify_devices": {"kamera_gabinet": {"remote": "vpn", "local": True, "nas": True}}},
+                {"extends": "dom_rodzinny", "modify_devices": {"kamera_ogrod": {"remote": "vpn", "local": True}}},
                 {
                     "name": "Kawalerka",
                     "settings": {"lambda": 1.0, "iot_networks": 2},
@@ -84,7 +84,7 @@ class ScenarioIn(_Strict):
     )
 
     name: str | None = None
-    extends: str | None = Field(None, description="nazwa scenariusza wbudowanego, np. dom7")
+    extends: str | None = Field(None, description="nazwa scenariusza wbudowanego, np. dom_rodzinny")
     settings: SettingsIn | None = None
     rooms: dict[str, str] | None = None
     devices: list[DeviceIn] | None = None
@@ -129,5 +129,5 @@ class SweepRequest(ScenarioOptions):
 
 class SummaryRequest(ScenarioOptions):
     params: list[str] | None = Field(
-        None, min_length=1, description="nazwy parametrów; brak = wszystkie (dla dom7 ok. 30 s)"
+        None, min_length=1, description="nazwy parametrów; brak = wszystkie (dla dom_rodzinny ok. 45 s)"
     )

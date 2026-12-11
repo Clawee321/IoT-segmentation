@@ -1,5 +1,0 @@
-# Wariant (pokaz 3 prototypu): wymiana kamery niani – tania kamera chmurowa → kamera z RTSP/ONVIF.
-extends: dom7.yaml
-name: "Dom z 7 pomieszczeniami – niania z RTSP"
-modify_devices:
-  niania: {archetype: local_cam}

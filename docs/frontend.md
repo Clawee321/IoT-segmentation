@@ -90,10 +90,11 @@ zawsze podane tekstem obok koloru. Motyw jasny/ciemny – według ustawień syst
 ## Testy
 
 - `tests/test_frontend.py` (pytest) – serwowanie `/ui/`, ścieżki API, kontrakt `types.ts` ↔ odpowiedzi API, wartości
-  wyliczeniowe, edycja kamery w gabinecie (VPN + lokalnie + NAS) = scenariusz `dom7_kamera_vpn`.
+  wyliczeniowe, edycja kamery w ogrodzie (VPN + lokalnie) = wariant `extends: dom_rodzinny` z `modify_devices`.
 - `frontend/src/lib/lib.test.ts` (vitest) – formatowanie liczb, odmiana, parser wartości przemiatania.
-- Ręcznie w Chrome headless przez protokół DevTools: edycja kamery w panelu (J = 77,99 jak `dom7_kamera_vpn`), wariant A
-  i różnice, 3× „Cofnij” (powrót do J = 78,37), jedna sieć IoT, odrzucona konfiguracja, przemiatanie λ z podpowiedzią
+- Ręcznie w Chrome headless przez protokół DevTools (etap 4, na usuniętym później scenariuszu dom7 – po wymianie
+  scenariuszy nie powtórzone): edycja kamery w panelu, wariant A
+  i różnice, 3× „Cofnij” (powrót do wyniku bazowego), jedna sieć IoT, odrzucona konfiguracja, przemiatanie λ z podpowiedzią
   na wykresie, układ na telefonie (390 px, bez przewijania w poziomie).
 
 ## Ograniczenia
@@ -101,5 +102,5 @@ zawsze podane tekstem obok koloru. Motyw jasny/ciemny – według ustawień syst
 - Brak uwierzytelniania – jak API, serwer domyślnie nasłuchuje tylko lokalnie (`docs/api.md`).
 - Rubryki i archetypów nie da się edytować w GUI (API ich nie przyjmuje); zmiana wymaga edycji `data/*.yaml`.
 - Wrażliwość ±1 i podsumowanie parametrów są liczone na żądanie (kilka–kilkadziesiąt sekund); dla dużych domów
-  (`duzy_dom`) analiza podstawowa trwa ok. 0,2 s, wrażliwość ok. 4 s.
+  (`dom_wielopokoleniowy`) analiza podstawowa trwa ułamek sekundy, wrażliwość kilka sekund.
 - Zbudowane pliki w `app/static/` trzeba odświeżać ręcznie (`npm run build`) – test nie wykrywa przestarzałego buildu.

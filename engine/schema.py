@@ -109,7 +109,7 @@ class ModelOptions:
 
     @classmethod
     def prototype(cls) -> "ModelOptions":
-        """Zachowanie 1:1 z prototypem (test regresji)."""
+        """Wyłącza poprawki P1–P5 – logika modelu jak w prototypie (docs/model.md §6)."""
         return cls(unknown_in_flows=False, hub_gate_includes_zigbee=False, exact_search_limit=0)
 
 

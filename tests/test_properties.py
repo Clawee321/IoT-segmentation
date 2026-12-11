@@ -136,15 +136,16 @@ def test_more_trusted_device_is_not_isolated_more(home):
         assert sol.evaluation.per[i].I >= base.evaluation.per[i].I - TOL
 
 
-def test_higher_z_can_move_valuable_target_out_of_s1(dom7):
+def test_higher_z_can_move_valuable_target_out_of_s1():
     # Znane zachowanie (docs/model.md §9): dosłowna wersja „wyższe Z nie przenosi do strefy o mniejszym zaufaniu”
-    # NIE zachodzi. Przy λ = 0,5 zamek z Z + 1 przechodzi z S1 do S2: jego własne ryzyko maleje, ale K = 10
-    # nadal podnosi I sąsiadów, więc optimum odsuwa cenny cel od strefy S1 (I zamka przy tym rośnie).
-    scn = dom7.with_settings(lam=0.5)
-    base, up = solve(scn), solve(scn, {"zamek": 1.0})
-    assert base.assignment["zamek"] == "S1" and up.assignment["zamek"] == "S2"
+    # NIE zachodzi. Mały dom (losowy, ziarno 101), λ = 1: zamek z Z + 1 przechodzi z S1 do S2 – jego własne ryzyko
+    # maleje, ale K = 10 nadal podnosi I sąsiadów, więc optimum odsuwa cenny cel od strefy S1 (I zamka przy tym rośnie).
+    scn = scenario(random_home_devices(101), lam=1.0)
+    base, up = solve(scn), solve(scn, {"d0_lock": 1.0})
+    assert base.method == EXACT and up.problem.candidates == base.problem.candidates
+    assert base.assignment["d0_lock"] == "S1" and up.assignment["d0_lock"] == "S2"
     assert up.evaluation.J < base.evaluation.J
-    assert up.evaluation.per["zamek"].I >= base.evaluation.per["zamek"].I
+    assert up.evaluation.per["d0_lock"].I >= base.evaluation.per["d0_lock"].I
 
 
 # --- Atrybuty i proweniencja --------------------------------------------------------------------------
@@ -181,14 +182,14 @@ def test_better_tested_value_never_decreases_z():
                     assert z < z0
 
 
-def test_weight_scale_invariance(dom7):
+def test_weight_scale_invariance(ref):
     # Z = Σ wᵢ·pᵢ / Σ wᵢ – przemnożenie wszystkich wag przez stałą nie zmienia oceny ani przydziału.
-    scn = dom7
-    params = parameters(dom7)
-    for ck in dom7.rubric.criteria:
+    scn = ref
+    params = parameters(ref)
+    for ck in ref.rubric.criteria:
         p = params[f"weight.{ck}"]
-        scn = p.apply(scn, p.value(dom7) * 2.5)
-    a, b = solve(dom7), solve(scn)
+        scn = p.apply(scn, p.value(ref) * 2.5)
+    a, b = solve(ref), solve(scn)
     assert b.assignment == a.assignment
     assert b.evaluation.J == pytest.approx(a.evaluation.J)
 
@@ -217,9 +218,9 @@ def test_device_order_and_rooms_do_not_matter(seed):
     assert set(other.evaluation.per) == set(base.evaluation.per)
 
 
-def test_determinism_of_experiments(dom7):
-    a = summary(dom7, ["impact_cap", "s1_gate"])
-    b = summary(dom7, ["impact_cap", "s1_gate"])
+def test_determinism_of_experiments(ref):
+    a = summary(ref, ["impact_cap", "s1_gate"])
+    b = summary(ref, ["impact_cap", "s1_gate"])
     assert [(r.param.name, [(k, o.J, o.zones) for k, o in r.outcomes]) for r in a.rows] == \
            [(r.param.name, [(k, o.J, o.zones) for k, o in r.outcomes]) for r in b.rows]
 
@@ -238,7 +239,7 @@ def test_coefficient_monotonicity_random_homes(seed):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", ["dom7.yaml", "dom_monitoring.yaml"])
+@pytest.mark.parametrize("name", ["dom_rodzinny.yaml", "dom_audyt.yaml"])
 def test_coefficient_monotonicity_scenarios(name):
     sm = summary(load_scenario(SCENARIOS / name))
     assert sm.baseline.method == EXACT
@@ -246,10 +247,10 @@ def test_coefficient_monotonicity_scenarios(name):
     assert not bad
 
 
-def test_directions_documented(dom7):
+def test_directions_documented(ref):
     # Parametry bez gwarancji kierunku: tylko wagi kryteriów (Z jest średnią ważoną, waga przesuwa Z w obie strony).
-    undirected = {n for n, p in parameters(dom7).items() if p.direction == 0}
-    assert undirected == {f"weight.{c}" for c in dom7.rubric.criteria}
+    undirected = {n for n, p in parameters(ref).items() if p.direction == 0}
+    assert undirected == {f"weight.{c}" for c in ref.rubric.criteria}
 
 
 def test_analysis_of_random_homes_is_consistent(home):

@@ -1,6 +1,0 @@
-# Wariant (pokaz 1 prototypu): ta sama kamera, inna konfiguracja.
-# Kamera w gabinecie: dostęp zdalny tylko przez VPN, podgląd lokalny i zapis nagrań na NAS.
-extends: dom7.yaml
-name: "Dom z 7 pomieszczeniami – kamera w gabinecie przez VPN, lokalnie i z NAS"
-modify_devices:
-  kamera_gabinet: {remote: vpn, local: true, nas: true}

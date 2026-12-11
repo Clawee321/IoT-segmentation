@@ -21,6 +21,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.api import STATIC_DIR, create_app  # noqa: E402
 
+from .conftest import REFERENCE  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_SRC = ROOT / "frontend" / "src"
 TYPES_TS = FRONTEND_SRC / "api" / "types.ts"
@@ -108,7 +110,7 @@ def client() -> TestClient:
 
 @pytest.fixture(scope="module")
 def analysis(client) -> dict:
-    r = client.post("/api/analyze", json={"scenario": {"extends": "dom7"}, "explain": True})
+    r = client.post("/api/analyze", json={"scenario": {"extends": REFERENCE}, "explain": True})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -200,7 +202,7 @@ def test_types_contract(client, analysis):
     c.check("FlowExplained", [f for x in dev_expl for f in x["flows"]])
     c.check("ZoneAlternative", [a for x in dev_expl for a in x["alternatives"]])
 
-    deep = client.post("/api/analyze", json={"scenario": {"extends": "dom7"}, "verify": True, "sensitivity": True}).json()
+    deep = client.post("/api/analyze", json={"scenario": {"extends": REFERENCE}, "verify": True, "sensitivity": True}).json()
     c.check("Verification", deep["verification"])
     assert any("sensitivity" in d for d in deep["devices"])
 
@@ -226,7 +228,7 @@ def test_types_contract(client, analysis):
 
     # scenariusze
     c.check("ScenarioInfo", client.get("/api/scenarios").json())
-    definition = client.get("/api/scenarios/dom7").json()
+    definition = client.get(f"/api/scenarios/{REFERENCE}").json()
     c.check("ScenarioDefinition", definition)
     c.check("ScenarioConfig", definition)
     c.check("ScenarioSettings", definition["settings"])
@@ -259,7 +261,7 @@ def test_enumerations_known_to_frontend(client, analysis):
 
 def test_scenario_definition_roundtrip(client, analysis):
     """Frontend edytuje definicję z GET /api/scenarios/{id} i odsyła ją jako pełny scenariusz – wynik bez zmian."""
-    raw = client.get("/api/scenarios/dom7").json()
+    raw = client.get(f"/api/scenarios/{REFERENCE}").json()
     raw.pop("warnings")
     r = client.post("/api/analyze", json={"scenario": raw, "explain": True})
     assert r.status_code == 200, r.text
@@ -268,14 +270,15 @@ def test_scenario_definition_roundtrip(client, analysis):
 
 
 def test_frontend_edit_matches_variant_scenario(client):
-    """Edycja z panelu urządzenia (VPN + lokalnie + NAS dla kamery w gabinecie) = scenariusz dom7_kamera_vpn."""
-    raw = client.get("/api/scenarios/dom7").json()
+    """Edycja z panelu urządzenia (VPN + lokalnie dla kamery w ogrodzie) = wariant przez extends + modify_devices."""
+    raw = client.get(f"/api/scenarios/{REFERENCE}").json()
     raw.pop("warnings")
     for d in raw["devices"]:
-        if d["id"] == "kamera_gabinet":
-            d.update(remote="vpn", local=True, nas=True)
+        if d["id"] == "kamera_ogrod":
+            d.update(remote="vpn", local=True)
     edited = client.post("/api/analyze", json={"scenario": raw}).json()
-    ref = client.get("/api/scenarios/dom7_kamera_vpn/analysis").json()
+    ref = client.post("/api/analyze", json={"scenario": {
+        "extends": REFERENCE, "modify_devices": {"kamera_ogrod": {"remote": "vpn", "local": True}}}}).json()
     assert edited["assignment"] == ref["assignment"]
     assert edited["kpis"]["J"] == pytest.approx(ref["kpis"]["J"])
 
@@ -283,12 +286,12 @@ def test_frontend_edit_matches_variant_scenario(client):
 @pytest.mark.slow
 def test_experiments_contract(client):
     c = Contract()
-    sw = client.post("/api/sweep", json={"scenario": {"extends": "dom7"}, "param": "lambda", "values": [0, 0.5, 1, 2]}).json()
+    sw = client.post("/api/sweep", json={"scenario": {"extends": REFERENCE}, "param": "s1_gate", "values": [5, 6, 8]}).json()
     c.check("SweepResult", sw)
     c.check("SweepParam", sw["param"])
     c.check("SweepPoint", sw["points"])
     c.check("SweepThreshold", sw["thresholds"])
-    sm = client.post("/api/sweep/summary", json={"scenario": {"extends": "dom7"}, "params": ["lambda"]}).json()
+    sm = client.post("/api/sweep/summary", json={"scenario": {"extends": REFERENCE}, "params": ["lambda"]}).json()
     c.check("SummaryResult", sm)
     c.check("SummaryRow", sm["rows"])
     assert c.checked == SLOW_INTERFACES

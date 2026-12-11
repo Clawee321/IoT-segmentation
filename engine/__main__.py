@@ -1,4 +1,4 @@
-"""CLI: python -m engine scenarios/dom7.yaml [--format md|csv|json|nft] [--lam 1.0] [--networks 3] [--verify]
+"""CLI: python -m engine scenarios/dom_rodzinny.yaml [--format md|csv|json|nft] [--lam 1.0] [--networks 3] [--verify]
 [--sensitivity] [--sweep PARAM|all|list|a,b [--values SPEC]]"""
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def _sweep_text(scn, args) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m engine", description="Segmentacja sieci smart home – analiza scenariusza.")
-    ap.add_argument("scenario", type=Path, help="plik scenariusza YAML, np. scenarios/dom7.yaml")
+    ap.add_argument("scenario", type=Path, help="plik scenariusza YAML, np. scenarios/dom_rodzinny.yaml")
     ap.add_argument("--format", "-f", choices=["md", "csv", "json", "nft"], default="md", help="format wyniku (domyślnie md)")
     ap.add_argument("--lam", type=float, help="waga tarcia λ (nadpisuje scenariusz)")
     ap.add_argument("--networks", type=int, help="liczba sieci IoT na routerze (nadpisuje scenariusz)")

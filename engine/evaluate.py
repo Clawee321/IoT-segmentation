@@ -180,7 +180,7 @@ def objective(p: Problem, asg: Mapping[str, str]) -> float:
 
     Specjalizacja `evaluate` dla grafu stref: komponent = urządzenia IP strefy + urządzenia Zigbee,
     jeśli hub jest w tej strefie; ujście = NAS, jeśli ktoś w strefie ma wyjątek do NAS.
-    Równość z `evaluate(...).J` sprawdza test tests/test_graph.py dla wszystkich przydziałów dom7.
+    Równość z `evaluate(...).J` sprawdza test tests/test_graph.py dla wszystkich przydziałów dom_rodzinny i dom_audyt.
     """
     model = p.scenario.rubric.model
     div, cap, bonus = model.impact_k_divisor.value, model.impact_cap.value, model.impact_core_bonus.value

@@ -5,7 +5,7 @@ przydziela je do stref sieci i generuje dozwolone przepływy. Silnik jest determ
 
 Przykład:
     from engine import load_scenario, analyze, to_markdown
-    an = analyze(load_scenario("scenarios/dom7.yaml"), with_verification=True)
+    an = analyze(load_scenario("scenarios/dom_rodzinny.yaml"), with_verification=True)
     print(to_markdown(an))
 """
 

@@ -8,7 +8,7 @@
 # sprawdzone z tekstem normy (zestawienie i zmiany względem V2.1.1: docs/sources.md).
 # `note` poziomu skali = interpretacja poziomu przez provisions normy (ZAŁOŻENIE autorów, nie treść normy).
 # Wartości punktowe i wagi pozostają ZAŁOŻENIEM; wrażliwość wyniku na każdy współczynnik: docs/model.md §9
-# (python -m engine scenarios/dom7.yaml --sweep all).
+# (python -m engine scenarios/dom_rodzinny.yaml --sweep all).
 # Skróty w refs: TS 103 701 = ETSI TS 103 701 V2.1.1 (2025-05) – procedury testów dla proweniencji `tested`;
 # TR 103 621 = ETSI TR 103 621 V2.1.1 (2025-07) – przykłady wdrożeń; CRA = rozporządzenie (UE) 2024/2847.
 

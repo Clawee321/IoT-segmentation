@@ -1,4 +1,9 @@
-"""Scenariusze etapu 2: mieszkanie, dom bez Zigbee i NAS, dom z monitoringiem, duży dom (wydajność)."""
+"""Scenariusze wbudowane: każdy profilowany pod jeden problem (docs/model.md §10).
+
+dom_rodzinny – NAS jako ujście do Rdzenia i dostęp zdalny (scenariusz referencyjny), kawalerka – jedna sieć IoT,
+mieszkanie_zigbee – hub jako punkt koncentracji i poprawka P2, dom_audyt – proweniencja `tested`,
+dom_wielopokoleniowy – skala (tylko heurystyka) i nasycenie wpływu I.
+"""
 
 from __future__ import annotations
 
@@ -8,92 +13,160 @@ from dataclasses import replace
 import pytest
 import yaml
 
-from engine import analyze, load_scenario
-from engine.evaluate import TRUSTED_ZONE
+from engine import ModelOptions, analyze, load_scenario
+from engine.evaluate import TRUSTED_ZONE, prepare
+from engine.experiments import sweep
 from engine.schema import build_scenario
 from engine.solver import solve
 
 from .conftest import SCENARIOS
 
 ALL = sorted(p.name for p in SCENARIOS.glob("*.yaml"))
-NEW = ["mieszkanie.yaml", "dom_wifi.yaml", "dom_monitoring.yaml", "duzy_dom.yaml"]
+EXPECTED = ["dom_audyt.yaml", "dom_rodzinny.yaml", "dom_wielopokoleniowy.yaml", "kawalerka.yaml",
+            "mieszkanie_zigbee.yaml"]
+SMALL = [n for n in EXPECTED if n != "dom_wielopokoleniowy.yaml"]
 
 
-def test_new_scenarios_present():
-    assert set(NEW) <= set(ALL)
+def load(name: str):
+    return load_scenario(SCENARIOS / name)
+
+
+def test_builtin_scenarios():
+    assert ALL == EXPECTED
 
 
 @pytest.mark.parametrize("name", ALL)
 def test_scenario_loads_without_warnings_and_segmentation_helps(name):
-    scn = load_scenario(SCENARIOS / name)
+    scn = load(name)
     assert not scn.warnings
     an = analyze(scn)
     K = an.kpis
     assert K.risk <= K.flat_risk + 1e-9
     assert K.core_reach <= K.core_reach_flat
     assert K.blast <= K.blast_flat
-    if scn.settings.iot_networks > 1:
-        assert K.reduction_pct > 0
+    assert K.reduction_pct > 0
 
 
-@pytest.mark.parametrize("name", ["mieszkanie.yaml", "dom_wifi.yaml", "dom_monitoring.yaml"])
-def test_small_new_scenarios_are_optimal(name):
-    an = analyze(load_scenario(SCENARIOS / name), with_verification=True)
+@pytest.mark.parametrize("name", SMALL)
+def test_small_scenarios_are_optimal(name):
+    an = analyze(load(name), with_verification=True)
     assert an.solution.method == "pełne przeszukanie"
     assert not an.verification.skipped and an.verification.is_optimal
 
 
-def test_mieszkanie_two_networks():
-    an = analyze(load_scenario(SCENARIOS / "mieszkanie.yaml"))
-    p, zo = an.problem, an.evaluation.zone_of
-    assert p.zones == ("S1", "S3")
-    gate = an.scenario.rubric.s1_gate.value
-    for i in p.iot_order:
-        assert zo[i] in ("S1", "S3")
-        if p.metrics[i].Z < gate:
-            assert zo[i] == "S3"                         # bez S2 słabe urządzenie może trafić tylko do kwarantanny
-    # Hub z dostępem przez chmurę: przepływ chmurowy dozwolony w S1, bez wyjątku.
-    assert zo["hub"] == "S1" and not an.evaluation.per["hub"].exceptions
+def test_scenarios_differ_in_router_and_size():
+    nets = {n: load(n).settings.iot_networks for n in EXPECTED}
+    assert set(nets.values()) == {1, 2, 3}
+    sizes = sorted(len(load(n).devices) for n in EXPECTED)
+    assert sizes[0] < 10 and sizes[-1] > 60
 
 
-def test_dom_wifi_without_hub_and_nas():
-    an = analyze(load_scenario(SCENARIOS / "dom_wifi.yaml"))
-    p = an.problem
-    assert p.hub is None and p.nas is None and not p.zigbee_ids
-    assert an.kpis.core_reach_flat == an.kpis.iot_devices and an.kpis.core_reach == 0
-    assert not any(x.flow.type == "nas" for x in an.exceptions)
-    # Kamera z dostępem przez VPN: ruch z Rdzenia dozwolony w S1, bez wyjątku.
-    assert an.evaluation.zone_of["kamera_podjazd"] == TRUSTED_ZONE
-    assert not an.evaluation.per["kamera_podjazd"].exceptions
+# --- dom_rodzinny: NAS jako ujście do Rdzenia, dostęp zdalny -------------------------------------------
 
 
-def test_dom_monitoring_tested_overrides_and_nas():
-    an = analyze(load_scenario(SCENARIOS / "dom_monitoring.yaml"))
+def test_family_home_reference_case(ref):
+    assert len(ref.devices) == 20 and len(ref.rooms) == 7
+    an = analyze(ref)
     m = an.problem.metrics
-    assert m["tv"].Z == pytest.approx(6.35) and "S1" in an.problem.candidates["tv"]
-    assert m["zamek"].Z == pytest.approx(8.5)
-    assert m["kamera_salon"].Z == pytest.approx(2.3)
-    # Nadpisanie usuwa „unknown” (enc) i podnosi pewność oceny.
-    assert m["kamera_salon"].confidence == pytest.approx(0.4)   # cred + enc (wagi 0,2 + 0,2) sprawdzone
-    ex = an.explain("tv")
-    assert any(c["provenance"] == "tested" for c in ex["criteria"])
+    # Ta sama klasa kamer, różny dostęp zdalny: E = 0,55 (VPN) i 1 (chmura).
+    assert (m["kamera_wejscie"].E, m["kamera_ogrod"].E) == (0.55, 1.0)
     nas_users = {x.device for x in an.exceptions if x.flow.type == "nas"}
-    assert nas_users == {"kamera_wejscie", "kamera_garaz", "kamera_ogrod", "tv"}
-    assert an.kpis.core_reach > 0                          # wyjątki do NAS dają drogę do Rdzenia
-    E = {i: m[i].E for i in ("kamera_wejscie", "kamera_garaz", "kamera_ogrod")}
-    assert E == {"kamera_wejscie": 0.55, "kamera_garaz": 0.35, "kamera_ogrod": 1.0}
+    assert nas_users == {"kamera_wejscie", "kamera_ogrod", "tv"}
+    assert an.kpis.core_reach > 0                       # wyjątki do NAS dają drogę do Rdzenia sąsiadom w strefie
 
 
-# --- Duży dom: wydajność -------------------------------------------------------------------------------
+def test_family_home_nas_exceptions_are_not_reduced_by_lambda(ref):
+    # Wyjątków do NAS nie usuwa żaden przydział (NAS jest w Rdzeniu) – λ zmienia przydział dopiero powyżej 8.
+    sw = sweep(ref, "lambda", [0, 1, 2, 4, 8, 10])
+    assert [o.exceptions for o in sw.points] == [5, 5, 5, 5, 5, 4]
+    assert len(sw.thresholds) == 1 and 8 < sw.thresholds[0].lo < 8.5
+    # Rezygnacja z NAS w urządzeniach (zmiana konfiguracji, nie przydziału) usuwa drogi do Rdzenia.
+    no_nas = replace(ref, devices=tuple(replace(d, nas=False) for d in ref.devices))
+    assert analyze(no_nas).kpis.core_reach == 0
+
+
+# --- kawalerka: jedna sieć IoT ------------------------------------------------------------------------
+
+
+def test_studio_one_network():
+    scn = load("kawalerka.yaml")
+    an = analyze(scn)
+    assert an.problem.zones == ("S3",) and set(an.assignment.values()) == {"S3"}
+    assert an.solution.combinations == 1
+    # Zamek dzieli strefę z tanią kamerą chmurową.
+    assert "kamera_zwierzeta" in an.evaluation.reach("zamek")
+    # Sterowanie z Rdzenia (casting, mDNS) w kwarantannie wymaga wyjątków.
+    cli = {x.device for x in an.exceptions if x.flow.type == "cli"}
+    assert cli == {"tv", "glosnik"}
+    # Router z 2 i 3 sieciami IoT daje mniejsze ryzyko.
+    risks = [analyze(scn.with_settings(iot_networks=k)).kpis.risk for k in (1, 2, 3)]
+    assert risks[0] > risks[1] >= risks[2]
+
+
+# --- mieszkanie_zigbee: hub jako punkt koncentracji, poprawka P2 --------------------------------------
+
+
+def test_zigbee_flat_weak_sensor_blocks_hub():
+    scn = load("mieszkanie_zigbee.yaml")
+    p = prepare(scn)
+    assert p.zones == ("S1", "S3")
+    assert p.metrics["czujnik_kuchnia_stary"].Z == pytest.approx(5.5)
+    assert p.gate_blockers["hub"] == ("czujnik_kuchnia_stary",)
+    an = analyze(scn)
+    zo = an.evaluation.zone_of
+    assert zo["hub"] == "S3" and all(zo[z] == "S3" for z in p.zigbee_ids)
+    # W kwarantannie aplikacja lokalna huba wymaga wyjątku z Rdzenia.
+    assert {x.flow.type for x in an.exceptions if x.device == "hub"} >= {"cli"}
+    # Hub z siecią Zigbee to jedna jednostka izolacji o ΣK > 40 (dzielnik I): sama podnosi I sąsiada o ponad 1.
+    group_k = p.metrics["hub"].K + sum(p.metrics[z].K for z in p.zigbee_ids)
+    assert group_k > scn.rubric.model.impact_k_divisor.value
+    assert an.evaluation.per["kamera_przedpokoj"].I > 1
+
+
+def test_zigbee_flat_without_weak_sensor_or_p2():
+    scn = load("mieszkanie_zigbee.yaml")
+    fixed = replace(scn, devices=tuple(replace(d, overrides={}) for d in scn.devices))
+    assert analyze(fixed).evaluation.zone_of["hub"] == TRUSTED_ZONE
+    # Prototyp (bez P2) sprawdza tylko Z huba.
+    assert "S1" in prepare(scn.with_options(ModelOptions.prototype())).candidates["hub"]
+
+
+# --- dom_audyt: proweniencja `tested` -----------------------------------------------------------------
+
+
+def test_audit_measured_and_unmeasured_pairs():
+    an = analyze(load("dom_audyt.yaml"), with_verification=True)
+    m, zo = an.problem.metrics, an.evaluation.zone_of
+    assert (m["tv_salon"].Z, m["tv_sypialnia"].Z) == (pytest.approx(6.35), pytest.approx(5.35))
+    assert (m["pralka"].Z, m["zmywarka"].Z) == (pytest.approx(6.45), pytest.approx(5.45))
+    assert (m["kamera_salon"].Z, m["kamera_garaz"].Z) == (pytest.approx(2.3), pytest.approx(0.3))
+    # Pomiar przenosi egzemplarz ponad próg S1, a niezmierzony bliźniak zostaje poza S1.
+    for measured, twin in (("tv_salon", "tv_sypialnia"), ("pralka", "zmywarka")):
+        assert zo[measured] == TRUSTED_ZONE and zo[twin] != TRUSTED_ZONE
+    # Pomiar usuwa „unknown” (szyfrowanie) i podnosi pewność oceny.
+    assert m["kamera_salon"].confidence == pytest.approx(0.4)   # cred + enc (wagi 0,2 + 0,2) sprawdzone
+    assert m["kamera_garaz"].confidence == 0
+    # Pomiar może też obniżyć ocenę.
+    assert m["zamek"].Z == pytest.approx(8.5) and m["kamera_wejscie"].Z == pytest.approx(8.4)
+    assert any(c["provenance"] == "tested" for c in an.explain("tv_salon")["criteria"])
+
+
+def test_audit_assignment_is_fragile_at_the_gate():
+    # Urządzenia tuż nad progiem (6,35 i 6,45): próg S1 + 0,5 zmienia przydział.
+    sw = sweep(load("dom_audyt.yaml"), "s1_gate", [6, 6.5])
+    assert sw.thresholds and 6.35 <= sw.thresholds[0].hi + 1e-9 and sw.thresholds[0].lo <= 6.45
+
+
+# --- dom_wielopokoleniowy: wydajność i nasycenie I ----------------------------------------------------
 
 
 @pytest.fixture(scope="module")
 def big():
-    return load_scenario(SCENARIOS / "duzy_dom.yaml")
+    return load("dom_wielopokoleniowy.yaml")
 
 
 def test_big_house_size(big):
-    assert len(big.devices) >= 60 and len(big.rooms) >= 14
+    assert len(big.devices) >= 60 and len(big.rooms) >= 16
 
 
 def test_big_house_uses_heuristic_quickly(big):
@@ -102,6 +175,14 @@ def test_big_house_uses_heuristic_quickly(big):
     dt = time.perf_counter() - t
     assert sol.method == "heurystyka" and sol.combinations > 10**11
     assert dt < 5.0, f"rozwiązanie dużego domu trwało {dt:.2f} s"
+
+
+def test_big_house_impact_saturates(big):
+    # W4: w zatłoczonej strefie I osiąga limit – ΣK osiągalnych / 40 + 1 przekracza 3.
+    an = analyze(big)
+    cap = big.rubric.model.impact_cap.value
+    saturated = [i for i, r in an.evaluation.per.items() if r.I >= cap - 1e-9]
+    assert len(saturated) >= 20
 
 
 def test_big_house_verification_is_skipped(big):
@@ -136,7 +217,7 @@ def test_big_house_full_analysis_time(big):
 
 @pytest.mark.slow
 def test_scaling_four_times_bigger_house(big):
-    raw = yaml.safe_load((SCENARIOS / "duzy_dom.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load((SCENARIOS / "dom_wielopokoleniowy.yaml").read_text(encoding="utf-8"))
     devices = []
     for k in range(4):
         for d in raw["devices"]:

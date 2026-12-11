@@ -18,11 +18,11 @@ def _write_rubric(tmp_path, mutate):
     return path
 
 
-def test_dom7_loads(dom7):
-    assert len(dom7.devices) == 20
-    assert len(dom7.rooms) == 7
-    assert dom7.settings.lam == 1.0 and dom7.settings.iot_networks == 3
-    assert dom7.available_zones == ("S1", "S2", "S3")
+def test_reference_loads(ref):
+    assert len(ref.devices) == 20
+    assert len(ref.rooms) == 7
+    assert ref.settings.lam == 1.0 and ref.settings.iot_networks == 3
+    assert ref.available_zones == ("S1", "S2", "S3")
 
 
 def test_every_rubric_value_has_source():
@@ -162,32 +162,41 @@ def test_zigbee_without_hub_warns():
     assert any("bez huba" in w for w in scn.warnings)
 
 
-def test_variant_extends_base():
-    scn = load_scenario(SCENARIOS / "dom7_kamera_vpn.yaml")
-    cam = scn.device("kamera_gabinet")
+def _copy_reference(tmp_path):
+    (tmp_path / "base.yaml").write_text((SCENARIOS / "dom_rodzinny.yaml").read_text(encoding="utf-8").replace(
+        "../data/", str(DATA_DIR).replace("\\", "/") + "/"), encoding="utf-8")
+
+
+def test_variant_extends_base(tmp_path):
+    _copy_reference(tmp_path)
+    (tmp_path / "v.yaml").write_text(
+        "extends: base.yaml\nname: wariant\nsettings: {iot_networks: 1}\n"
+        "modify_devices:\n  kamera_ogrod: {remote: vpn, local: true}\n  niania: {archetype: local_cam}\n"
+        "remove_devices: [pralka]\n"
+        "add_devices:\n  - {id: kamera_garaz, archetype: cheap_cam, room: ogr}\n", encoding="utf-8")
+    scn = load_scenario(tmp_path / "v.yaml")
+    cam = scn.device("kamera_ogrod")
     assert (cam.remote, cam.local, cam.nas) == ("vpn", True, True)
-    assert len(scn.devices) == 20
-
-    nanny = load_scenario(SCENARIOS / "dom7_niania_rtsp.yaml").device("niania")
+    nanny = scn.device("niania")
     assert nanny.archetype == "local_cam" and nanny.overrides == {}
-
-    assert load_scenario(SCENARIOS / "dom7_jedna_siec.yaml").settings.iot_networks == 1
+    ids = [d.id for d in scn.devices]
+    assert "pralka" not in ids and ids[-1] == "kamera_garaz" and len(ids) == 20
+    assert scn.name == "wariant" and scn.settings.iot_networks == 1 and scn.settings.lam == 1.0
 
 
 def test_variant_with_missing_device_is_error(tmp_path):
-    (tmp_path / "base.yaml").write_text((SCENARIOS / "dom7.yaml").read_text(encoding="utf-8").replace(
-        "../data/", str(DATA_DIR).replace("\\", "/") + "/"), encoding="utf-8")
+    _copy_reference(tmp_path)
     (tmp_path / "v.yaml").write_text("extends: base.yaml\nmodify_devices:\n  brak: {remote: vpn}\n", encoding="utf-8")
     with pytest.raises(SchemaError, match="brak"):
         load_scenario(tmp_path / "v.yaml")
 
 
-def test_with_settings_validates(dom7):
-    assert dom7.with_settings(iot_networks=2).available_zones == ("S1", "S3")
+def test_with_settings_validates(ref):
+    assert ref.with_settings(iot_networks=2).available_zones == ("S1", "S3")
     with pytest.raises(SchemaError):
-        dom7.with_settings(iot_networks=5)
+        ref.with_settings(iot_networks=5)
     with pytest.raises(SchemaError):
-        dom7.with_settings(lam=-1)
+        ref.with_settings(lam=-1)
 
 
 def test_build_scenario_from_dict():

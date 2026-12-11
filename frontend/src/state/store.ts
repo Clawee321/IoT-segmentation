@@ -67,7 +67,7 @@ const HISTORY_LIMIT = 50;
 
 const initial: State = {
   boot: 'loading', bootError: [], rubric: null, archetypes: {}, scenarios: [],
-  baseId: 'dom7', scn: { rooms: {}, devices: [] }, dirty: false, compat: false, rev: 0, history: [], snap: null,
+  baseId: 'dom_rodzinny', scn: { rooms: {}, devices: [] }, dirty: false, compat: false, rev: 0, history: [], snap: null,
   res: null, resRev: -1, deep: false, busy: null, errors: null,
   params: null, paramsFor: null, sweepParam: '', sweepValues: '', sweepRefine: true,
   sweep: { res: null, rev: -1, busy: false, err: null },
@@ -382,7 +382,7 @@ export async function boot(): Promise<void> {
         snap: saved.snap ?? null, sweepParam: saved.sweepParam ?? '',
       });
     } else {
-      const id = scenarios.some(s => s.id === 'dom7') ? 'dom7' : scenarios[0]?.id;
+      const id = scenarios.some(s => s.id === 'dom_rodzinny') ? 'dom_rodzinny' : scenarios[0]?.id;
       if (!id) throw new Error('Brak scenariuszy wbudowanych w katalogu scenarios/.');
       const { warnings: _w, ...scn } = await api.scenario(id);
       set({ baseId: id, scn });

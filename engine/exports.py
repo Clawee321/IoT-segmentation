@@ -1,6 +1,6 @@
 """Eksporty wyniku: Markdown, CSV, szkic reguł nftables, JSON.
 
-Markdown (część podstawowa), CSV i nftables mają format identyczny z prototypem – sprawdza to test regresji.
+Markdown (część podstawowa), CSV i nftables mają format przejęty z prototypu (formatowanie liczb: engine/fmt.py).
 """
 
 from __future__ import annotations

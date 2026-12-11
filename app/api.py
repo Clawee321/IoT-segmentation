@@ -139,7 +139,7 @@ def create_app(scenarios_dir: Path | None = None) -> FastAPI:
     # --- wrażliwość (etap 2) ----------------------------------------------
 
     @app.get("/api/parameters", tags=["wrażliwość"], summary="Parametry modelu dostępne w eksperymentach")
-    def parameters(scenario: str = Query("dom7", description="scenariusz wbudowany (wartości bazowe)")) -> list[dict[str, Any]]:
+    def parameters(scenario: str = Query("dom_rodzinny", description="scenariusz wbudowany (wartości bazowe)")) -> list[dict[str, Any]]:
         return svc.parameters_list(store.load(scenario))
 
     @app.post("/api/sweep", tags=["wrażliwość"], summary="Przemiatanie jednego parametru (jak --sweep PARAM)")

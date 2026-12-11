@@ -4,7 +4,7 @@
 Framework, który na podstawie konfiguracji domu (archetypy urządzeń IoT, pomieszczenia, ustawienia)
 sam ocenia urządzenia, przydziela je do stref sieci i generuje dozwolone przepływy.
 Ocena jest zależna od całego systemu, nie tylko od pojedynczego urządzenia.
-Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
+Studium przypadku: dom z 7 pomieszczeniami, 20 urządzeń (`scenarios/dom_rodzinny.yaml` – scenariusz referencyjny).
 
 ## Zasady merytoryczne (ważniejsze niż kod)
 - Każde kryterium, waga i wartość punktowa ma pole `source`. Bez źródła = oznacz jako ZAŁOŻENIE.
@@ -32,7 +32,9 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
 - Strefy: C (Rdzeń), S1 (Z ≥ próg), S2 (lokalne), S3 (kwarantanna). Zigbee dziedziczy strefę huba.
 - Przydział: przeszukiwanie lokalne z wieloma startami; weryfikacja pełnym przeszukaniem.
 - Silnik (`engine/`) wprowadza poprawki P1–P5 względem prototypu, przełączane w `data/rubric.yaml`
-  (`model.options`); opis i wpływ na dom7: `docs/model.md`, sekcja „Różnice względem prototypu”.
+  (`model.options`); opis i wpływ na scenariusze: `docs/model.md`, sekcja „Różnice względem prototypu”.
+  Test regresji z prototypem (dom7 + fixture) został usunięty razem ze scenariuszem dom7 – `--prototype-compat` nie jest
+  już porównywany z wynikami prototypu.
 - Etap 2 (wrażliwość i kalibracja): `engine/experiments.py` (`--sweep`), własności modelu w `tests/test_properties.py`,
   wnioski W1–W5 w `docs/model.md` §9. Współczynniki nie zostały zmienione – nadal ZAŁOŻENIE.
   Dosłowne „wyższe Z nie pogarsza strefy” NIE zachodzi (§9.4); zachodzi: bardziej zaufane urządzenie nie jest silniej izolowane.
@@ -47,7 +49,9 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
 ## Struktura repozytorium (docelowa)
 - `engine/` – czysty silnik bez UI (schemat, punktacja, graf, solver, przepływy, eksporty, eksperymenty)
 - `data/rubric.yaml`, `data/archetypes.yaml` – wiedza frameworku (dane, nie kod)
-- `scenarios/` – konfiguracje domów (dom7.yaml + warianty; mieszkanie, dom_wifi, dom_monitoring, duzy_dom – `docs/model.md` §10)
+- `scenarios/` – 5 konfiguracji domów, każda profilowana pod jeden problem (`docs/model.md` §10): dom_rodzinny (referencyjny:
+  NAS jako ujście do Rdzenia, dostęp zdalny), kawalerka (1 sieć IoT), mieszkanie_zigbee (hub jako punkt koncentracji, P2),
+  dom_audyt (proweniencja `tested`, kruchość przy progu S1), dom_wielopokoleniowy (skala, nasycenie I)
 - `tests/` – testy jednostkowe i scenariuszowe
 - `app/` – API HTTP (FastAPI: `api.py`, modele żądań `models.py`, warstwa usług `service.py`) i zbudowany frontend `app/static/`
 - `frontend/` – źródła interfejsu (React + TypeScript + Vite); `node_modules/` poza repozytorium
@@ -58,13 +62,13 @@ Studium przypadku: dom z 7 pomieszczeniami, ok. 20 urządzeń.
 Stos: Python ≥ 3.11, PyYAML, pytest; API: FastAPI + uvicorn (dodatek `[api]`, testy: httpx2). Środowisko w `.venv` (Windows: `.venv\Scripts\python.exe`).
 - Instalacja: `python -m venv .venv` i `.venv\Scripts\python.exe -m pip install -e ".[dev]"`
 - Testy: `.venv\Scripts\python.exe -m pytest` (bez wolnych: `-m "not slow"`)
-- Analiza: `.venv\Scripts\python.exe -m engine scenarios/dom7.yaml [--format md|csv|json|nft] [--lam 1] [--networks 3] [--verify] [--sensitivity] [--prototype-compat] [-o plik]`
-- Wrażliwość na współczynniki: `... -m engine scenarios/dom7.yaml --sweep PARAM [--values 0.02:0.12:0.01]` | `--sweep all` | `--sweep a,b` | `--sweep list` (formaty md|csv|json)
+- Analiza: `.venv\Scripts\python.exe -m engine scenarios/dom_rodzinny.yaml [--format md|csv|json|nft] [--lam 1] [--networks 3] [--verify] [--sensitivity] [--prototype-compat] [-o plik]`
+- Wrażliwość na współczynniki: `... -m engine scenarios/dom_rodzinny.yaml --sweep PARAM [--values 0.02:0.12:0.01]` | `--sweep all` | `--sweep a,b` | `--sweep list` (formaty md|csv|json)
 - API + frontend: `.venv\Scripts\python.exe -m app [--port 8000] [--reload]` → http://127.0.0.1:8000/ (GUI), /docs (OpenAPI)
 - Frontend (Node ≥ 20, w `frontend/`): `npm install`, `npm run dev` (http://127.0.0.1:5173/ui/, wymaga działającego `python -m app`), `npm run build` (typy + build do `app/static/`), `npm test` (vitest)
-- Regeneracja wyników referencyjnych prototypu (wymaga Node): `node tools/extract_prototype_reference.mjs`
 
 ## Konwencje
 - Silnik deterministyczny: stałe ziarno, wynik zależy tylko od wejścia.
-- Testy przed zmianą modelu; test regresji: dom7 musi dawać wyniki zgodne z prototypem (lub różnica opisana).
+- Testy przed zmianą modelu; testy scenariuszy (`tests/test_scenarios.py`) pilnują problemu, pod który profilowany jest
+  każdy scenariusz – zmiana wyniku scenariusza wymaga opisu w `docs/model.md`.
 - Komunikaty i dokumentacja po polsku, identyfikatory w kodzie po angielsku.

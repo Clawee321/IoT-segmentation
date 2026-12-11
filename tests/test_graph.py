@@ -40,10 +40,10 @@ def test_sink_in_flat_segment_is_reachable_but_does_not_merge():
     assert g.sink_paths("a") == {"nas": "wspólna sieć F"}
 
 
-def test_nas_exception_reaches_zone_mates(dom7):
+def test_nas_exception_reaches_zone_mates(ref):
     # Wyjątek do NAS daje drogę do Rdzenia także sąsiadom w strefie (pesymistycznie: przez urządzenie z wyjątkiem).
-    p = prepare(dom7)
-    asg = {i: "S3" for i in p.movable}
+    p = prepare(ref)
+    asg = {i: "S3" for i in p.movable} | {"kamera_wejscie": "S1", "kamera_ogrod": "S1"}
     ev = evaluate(p, asg)
     assert ev.per["tv"].core_reach
     assert ev.per["pralka"].core_reach
@@ -54,8 +54,8 @@ def test_nas_exception_reaches_zone_mates(dom7):
     assert not ev.per["pralka"].core_reach and ev.per["tv"].core_reach
 
 
-def test_impact_formula(dom7):
-    p = prepare(dom7)
+def test_impact_formula(ref):
+    p = prepare(ref)
     asg = {i: "S3" for i in p.movable}
     ev = evaluate(p, asg)
     r = ev.per["kamera_wejscie"]
@@ -66,10 +66,10 @@ def test_impact_formula(dom7):
     assert r.r == pytest.approx(p.metrics["kamera_wejscie"].R * p.metrics["kamera_wejscie"].E * (1 + r.I))
 
 
-def test_component_aggregates_equal_explicit_closure(dom7):
+def test_component_aggregates_equal_explicit_closure(ref):
     # Szybka ścieżka (agregaty komponentów) = jawne domknięcie grafu, dla wszystkich przydziałów huba i kamer.
-    p = prepare(dom7)
-    ids = ["hub", "tv", "kamera_gabinet", "zamek"]
+    p = prepare(ref)
+    ids = ["hub", "tv", "kamera_ogrod", "zamek"]
     for combo in itertools.product(*(p.candidates[i] for i in ids)):
         asg = {i: "S3" for i in p.movable} | dict(zip(ids, combo))
         ev = evaluate(p, asg)
@@ -79,7 +79,7 @@ def test_component_aggregates_equal_explicit_closure(dom7):
             assert res.core_reach == any(p.metrics[n].core for n in reach)
 
 
-@pytest.mark.parametrize("name", ["dom7.yaml", "dom7_kamera_vpn.yaml"])
+@pytest.mark.parametrize("name", ["dom_rodzinny.yaml", "dom_audyt.yaml"])
 def test_fast_objective_equals_full_evaluation(name):
     # Szybka funkcja celu solvera = J z pełnej oceny na grafie, dla wszystkich przydziałów.
     from engine import load_scenario

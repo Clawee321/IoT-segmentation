@@ -1,0 +1,47 @@
+# Dom po audycie urządzeń – pomiar egzemplarza (tested) wobec hipotez o archetypie (assumed / unknown).
+#
+# Problem: ocena archetypu to hipoteza, a decyzja o strefie zależy od egzemplarza. Pary urządzeń tego samego
+# archetypu różnią się tylko tym, czy egzemplarz zmierzono: zmierzony Smart TV przekracza próg S1 (Z 6,35),
+# niezmierzony nie (5,35); zmierzona tania kamera traci wartość „unknown” (szyfrowanie), niezmierzona nie.
+# Pomiar może też obniżyć ocenę (zamek, kamera przy wejściu). Pokazuje proweniencję, pewność oceny
+# i kruchość przydziału przy progu S1 (urządzenia tuż nad progiem).
+#
+# UWAGA: wartości w `overrides` są HIPOTETYCZNYMI wynikami pomiarów, wpisanymi tylko po to, by pokazać działanie
+# proweniencji `tested` (podniesienie i obniżenie Z względem archetypu). Nie są to dane z rzeczywistych testów.
+# Urządzenia to archetypy z data/archetypes.yaml, nie konkretne produkty.
+
+name: Dom po audycie urządzeń
+rubric: ../data/rubric.yaml
+archetypes: ../data/archetypes.yaml
+
+settings:
+  lambda: 1.0
+  iot_networks: 3
+
+rooms:
+  prz: Przedpokój
+  sal: Salon
+  kuc: Kuchnia
+  syp: Sypialnia
+  gab: Gabinet
+  gar: Garaż
+
+devices:
+  - {id: nas, archetype: nas, room: gab}
+  - {id: laptop, archetype: pc, room: gab}
+  - {id: telefon, archetype: pc, room: sal}
+  # Pary: egzemplarz zmierzony i niezmierzony
+  - {id: tv_salon, archetype: tv, room: sal, overrides: {upd: auto}}            # hipotetyczny pomiar: Z 5,35 → 6,35
+  - {id: tv_sypialnia, archetype: tv, room: syp}
+  - {id: kamera_salon, archetype: cheap_cam, room: sal, overrides: {cred: unique, enc: partial}}  # Z 1,1 → 2,3
+  - {id: kamera_garaz, archetype: cheap_cam, room: gar}
+  - {id: pralka, archetype: appliance, room: kuc, overrides: {enc: tls}}        # hipotetyczny pomiar: Z 5,45 → 6,45
+  - {id: zmywarka, archetype: appliance, room: kuc}
+  # Pomiar obniża ocenę
+  - {id: zamek, archetype: lock, room: prz, overrides: {surf: some}}            # Z 9,1 → 8,5
+  - {id: kamera_wejscie, archetype: local_cam, room: prz, remote: vpn, local: true, nas: true, overrides: {surf: many}}
+  - {id: glosnik, archetype: speaker, room: kuc}
+  - {id: hub, archetype: hub, room: sal, remote: none, local: true}
+  - {id: czujnik_drzwi, archetype: sensor, room: prz}
+  - {id: czujnik_garaz, archetype: sensor, room: gar}
+  - {id: lampa_salon, archetype: zb_bulb, room: sal}

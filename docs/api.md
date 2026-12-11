@@ -27,9 +27,9 @@ API nie ma uwierzytelniania ani CORS – nie wystawiać go poza komputer bez dod
 | `GET /api/scenarios/{id}/analysis` | analiza scenariusza wbudowanego; parametry jak niżej, w zapytaniu | `python -m engine scenarios/{id}.yaml` |
 | `POST /api/analyze?format=json\|md\|csv\|nft` | analiza dowolnej konfiguracji | `--format` |
 | `POST /api/explain/{urządzenie}` | uzasadnienie oceny i strefy jednego urządzenia (`Analysis.explain`) | – |
-| `GET /api/parameters?scenario=dom7` | parametry dostępne w eksperymentach | `--sweep list` |
+| `GET /api/parameters?scenario=dom_rodzinny` | parametry dostępne w eksperymentach | `--sweep list` |
 | `POST /api/sweep?format=json\|md\|csv` | przemiatanie jednego parametru | `--sweep PARAM [--values]` |
-| `POST /api/sweep/summary?format=json\|md\|csv` | podsumowanie małych zaburzeń (bez `params` – wszystkie, dom7 ok. 30 s) | `--sweep all` / `--sweep a,b` |
+| `POST /api/sweep/summary?format=json\|md\|csv` | podsumowanie małych zaburzeń (bez `params` – wszystkie, dom_rodzinny ok. 45 s) | `--sweep all` / `--sweep a,b` |
 
 `format=json` zwraca strukturę `engine.to_dict` (dla eksperymentów `sweep_to_dict` / `summary_to_dict`);
 pozostałe formaty zwracają tekst identyczny z CLI (`text/markdown`, `text/csv`, `text/plain` dla nftables).
@@ -38,7 +38,7 @@ pozostałe formaty zwracają tekst identyczny z CLI (`text/markdown`, `text/csv`
 
 ```json
 {
-  "scenario": { "extends": "dom7", "modify_devices": { "kamera_gabinet": { "remote": "vpn", "local": true, "nas": true } } },
+  "scenario": { "extends": "dom_rodzinny", "modify_devices": { "kamera_ogrod": { "remote": "vpn", "local": true } } },
   "lam": null, "networks": null, "prototype_compat": false,
   "verify": false, "sensitivity": false, "explain": false
 }
