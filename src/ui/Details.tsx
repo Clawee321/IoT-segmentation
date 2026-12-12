@@ -1,28 +1,32 @@
 import { useMemo, useState } from "react";
-import { KINDS, KIND_IDS, markdown, nftables, statusLabel } from "../engine/index.ts";
+import { KINDS, KIND_IDS, markdown, nftables } from "../engine/index.ts";
 import type { Device, Internet, KindId, Plan } from "../engine/index.ts";
-import { endpointName } from "./common.tsx";
+import { Status, endpointName } from "./common.tsx";
 import { download, newDevice } from "./edit.ts";
+import { IconArrowRight, IconChevron, IconCode, IconDownload, IconInfo, IconPlus } from "./icons.tsx";
 
 export function AdviceList({ plan, onSelect }: { plan: Plan; onSelect: (id: string) => void }) {
   return (
-    <section>
-      <h2>Zalecenia</h2>
+    <section className="card">
+      <header className="card-head">
+        <h2>Zalecenia</h2>
+      </header>
       {plan.advice.length ? (
         <ol className="advice">
           {plan.advice.map((a) => (
             <li key={a.text}>
-              {a.text}
+              <p>{a.text}</p>
               {a.devices.length > 0 && (
-                <button type="button" className="link" onClick={() => onSelect(a.devices[0])}>
-                  pokaż
+                <button type="button" className="btn btn-sm" onClick={() => onSelect(a.devices[0])}>
+                  Pokaż
+                  <IconArrowRight size={14} />
                 </button>
               )}
             </li>
           ))}
         </ol>
       ) : (
-        <p className="muted">Brak – każde urządzenie spełnia minimum, a wszystkie połączenia działają.</p>
+        <p className="card-empty">Brak – każde urządzenie spełnia minimum, a wszystkie połączenia działają.</p>
       )}
     </section>
   );
@@ -31,36 +35,44 @@ export function AdviceList({ plan, onSelect }: { plan: Plan; onSelect: (id: stri
 export function Connections({ plan }: { plan: Plan }) {
   const local = plan.flows.filter((f) => f.type === "local");
   return (
-    <section>
-      <h2>Połączenia między urządzeniami</h2>
+    <section className="card">
+      <header className="card-head">
+        <h2>Połączenia między urządzeniami</h2>
+      </header>
       {local.length ? (
-        <table>
-          <thead>
-            <tr>
-              <th>Połączenie</th>
-              <th>Po co</th>
-              <th>Wynik</th>
-              <th>Dlaczego</th>
-            </tr>
-          </thead>
-          <tbody>
-            {local.map((f) => (
-              <tr key={`${f.from}-${f.to}-${f.what}`}>
-                <td>
-                  {endpointName(plan, f.from)} → {endpointName(plan, f.to)}
-                </td>
-                <td>
-                  {f.what}
-                  {f.port && <span className="muted">, {f.port}</span>}
-                </td>
-                <td className={`status ${f.status}`}>{statusLabel(f)}</td>
-                <td>{f.reason}</td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Połączenie</th>
+                <th>Po co</th>
+                <th>Wynik</th>
+                <th>Dlaczego</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {local.map((f) => (
+                <tr key={`${f.from}-${f.to}-${f.what}`}>
+                  <td className="strong">
+                    {endpointName(plan, f.from)} <span className="arrow">→</span> {endpointName(plan, f.to)}
+                  </td>
+                  <td>
+                    <span className="what">
+                      {f.what}
+                      {f.port && <span className="port">{f.port}</span>}
+                    </span>
+                  </td>
+                  <td>
+                    <Status flow={f} />
+                  </td>
+                  <td className="secondary">{f.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <p className="muted">Żadne urządzenie nie łączy się samo z innym urządzeniem w domu.</p>
+        <p className="card-empty">Żadne urządzenie nie łączy się samo z innym urządzeniem w domu.</p>
       )}
     </section>
   );
@@ -77,42 +89,59 @@ export function RouterConfig({ plan }: { plan: Plan }) {
   const control = (ids: string[]) => plan.flows.filter((f) => f.type === "control" && ids.includes(f.to)).length;
 
   return (
-    <section>
-      <h2>Konfiguracja routera</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Sieć</th>
-            <th>VLAN</th>
-            <th>Urządzenia</th>
-            <th>Izolacja klientów</th>
-            <th>Internet</th>
-            <th>Połączenia od domowników</th>
-          </tr>
-        </thead>
-        <tbody>
-          {plan.segments.map((s) => (
-            <tr key={s.index}>
-              <td>{s.name}</td>
-              <td>{plan.router.networks ? s.vlan : "–"}</td>
-              <td>{s.devices.length}</td>
-              <td>{s.isolation ? "tak" : "nie"}</td>
-              <td>{s.index === 0 && plan.router.networks ? "bez ograniczeń" : internet(s.devices)}</td>
-              <td>{s.index === 0 ? "–" : `do ${control(s.devices)} urządzeń`}</td>
+    <section className="card">
+      <header className="card-head">
+        <h2>Konfiguracja routera</h2>
+        <div className="card-actions">
+          <button type="button" className="btn btn-sm" onClick={() => download(`${plan.home.id}.nft`, nft)}>
+            <IconDownload size={14} />
+            Pobierz reguły nftables
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => download(`${plan.home.id}.md`, markdown(plan), "text/markdown")}>
+            <IconDownload size={14} />
+            Pobierz raport (Markdown)
+          </button>
+        </div>
+      </header>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sieć</th>
+              <th>VLAN</th>
+              <th>Urządzenia</th>
+              <th>Izolacja klientów</th>
+              <th>Internet</th>
+              <th>Połączenia od domowników</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="buttons">
-        <button type="button" className="btn" onClick={() => download(`${plan.home.id}.nft`, nft)}>
-          Pobierz reguły nftables
-        </button>
-        <button type="button" className="btn" onClick={() => download(`${plan.home.id}.md`, markdown(plan), "text/markdown")}>
-          Pobierz raport (Markdown)
-        </button>
-      </p>
-      <details>
-        <summary>Podgląd reguł nftables</summary>
+          </thead>
+          <tbody>
+            {plan.segments.map((s) => (
+              <tr key={s.index}>
+                <td className="strong">
+                  <span className="swatches" aria-hidden="true">
+                    {s.zones.map((z) => (
+                      <span key={z} className={`bg-${z}`} />
+                    ))}
+                  </span>
+                  {s.name}
+                </td>
+                <td className="mono">{plan.router.networks ? s.vlan : "–"}</td>
+                <td className="num">{s.devices.length}</td>
+                <td>{s.isolation ? "tak" : "nie"}</td>
+                <td>{s.index === 0 && plan.router.networks ? "bez ograniczeń" : internet(s.devices)}</td>
+                <td>{s.index === 0 ? "–" : `do ${control(s.devices)} urządzeń`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <details className="code">
+        <summary>
+          <IconChevron size={14} />
+          <IconCode size={15} />
+          Podgląd reguł nftables
+        </summary>
         <pre>{nft}</pre>
       </details>
     </section>
@@ -129,7 +158,7 @@ export function AddDevice({ devices, onAdd }: { devices: Device[]; onAdd: (d: De
 
   return (
     <form
-      className="add"
+      className="add card"
       onSubmit={(e) => {
         e.preventDefault();
         const label = name.trim() || KINDS[kind].label;
@@ -155,10 +184,14 @@ export function AddDevice({ devices, onAdd }: { devices: Device[]; onAdd: (d: De
           ))}
         </select>
       )}
-      <button type="submit" className="btn">
+      <button type="submit" className="btn btn-primary">
+        <IconPlus size={15} />
         Dodaj
       </button>
-      <span className="muted">Nowe urządzenie nie ma potwierdzonych wymagań, więc trafia do strefy Niezaufane.</span>
+      <p className="hint">
+        <IconInfo size={14} />
+        <span>Nowe urządzenie nie ma potwierdzonych wymagań, więc trafia do strefy Niezaufane.</span>
+      </p>
     </form>
   );
 }

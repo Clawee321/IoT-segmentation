@@ -6,6 +6,7 @@ import { Choice } from "./common.tsx";
 import { DevicePanel } from "./DevicePanel.tsx";
 import { AddDevice, AdviceList, Connections, RouterConfig } from "./Details.tsx";
 import { removeDevice } from "./edit.ts";
+import { IconHouse, IconReset, Logo } from "./icons.tsx";
 import { PlanView } from "./PlanView.tsx";
 import { Effect, Rules } from "./Summary.tsx";
 
@@ -49,14 +50,18 @@ export function App() {
 
   return (
     <>
-      <header className="top">
-        <div>
-          <h1>Segmentacja sieci domowej</h1>
-          <p className="lead">{base.summary}</p>
-        </div>
-        <div className="controls">
-          <label>
-            Dom{" "}
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <Logo />
+            <h1>Segmentacja sieci domowej</h1>
+          </div>
+          <span className="crumb" aria-hidden="true">
+            /
+          </span>
+          <label className="home-select">
+            <span className="sr-only">Dom</span>
+            <IconHouse />
             <select value={homeId} onChange={(e) => load(e.target.value)}>
               {HOMES.map((h) => (
                 <option key={h.id} value={h.id}>
@@ -65,68 +70,81 @@ export function App() {
               ))}
             </select>
           </label>
-          <span className="control">
-            Sieci IoT na routerze{" "}
-            <Choice label="Sieci IoT na routerze" value={router.networks} options={NETWORKS} onChange={(networks) => setRouter({ ...router, networks })} />
-          </span>
-          <label className={router.networks ? "" : "disabled"}>
-            <input
-              type="checkbox"
-              checked={router.isolation}
-              disabled={!router.networks}
-              onChange={(e) => setRouter({ ...router, isolation: e.target.checked })}
-            />{" "}
-            izolacja klientów
-          </label>
-          {modified && (
-            <button type="button" className="link" onClick={() => load(homeId)}>
-              przywróć dane domu
-            </button>
-          )}
+          <div className="router">
+            <span className="control">
+              <span className="control-label">Sieci IoT na routerze</span>
+              <Choice label="Sieci IoT na routerze" value={router.networks} options={NETWORKS} onChange={(networks) => setRouter({ ...router, networks })} />
+            </span>
+            <label className={router.networks ? "switch" : "switch disabled"}>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={router.isolation}
+                disabled={!router.networks}
+                onChange={(e) => setRouter({ ...router, isolation: e.target.checked })}
+              />
+              <span className="switch-track" aria-hidden="true" />
+              izolacja klientów
+            </label>
+          </div>
         </div>
       </header>
 
-      <Effect plan={result} />
-
-      <main className="layout">
-        <div>
-          <PlanView plan={result} selected={selected} onSelect={setSelected} />
-          <AddDevice
-            devices={devices}
-            onAdd={(d) => {
-              setDevices((ds) => [...ds, d]);
-              setSelected(d.id);
-            }}
-          />
-        </div>
-        <aside>
-          {selected && result.byId.has(selected) ? (
-            <DevicePanel
-              plan={result}
-              id={selected}
-              onChange={(patch) => update(selected, patch)}
-              onRemove={() => {
-                setDevices((ds) => removeDevice(ds, selected));
-                setSelected(null);
-              }}
-              onSelect={setSelected}
-            />
-          ) : (
-            <Rules plan={result} />
+      <div className="page">
+        <section className="page-head">
+          <div>
+            <h2>{base.name}</h2>
+            <p className="lead">{base.summary}</p>
+          </div>
+          {modified && (
+            <button type="button" className="btn" onClick={() => load(homeId)}>
+              <IconReset />
+              Przywróć dane domu
+            </button>
           )}
-        </aside>
-      </main>
+        </section>
 
-      <div className="below">
-        <AdviceList plan={result} onSelect={setSelected} />
-        <Connections plan={result} />
-        <RouterConfig plan={result} />
+        <Effect plan={result} />
+
+        <main className="layout">
+          <div className="plan-area">
+            <PlanView plan={result} selected={selected} onSelect={setSelected} />
+            <AddDevice
+              devices={devices}
+              onAdd={(d) => {
+                setDevices((ds) => [...ds, d]);
+                setSelected(d.id);
+              }}
+            />
+          </div>
+          <aside className="inspector">
+            {selected && result.byId.has(selected) ? (
+              <DevicePanel
+                plan={result}
+                id={selected}
+                onChange={(patch) => update(selected, patch)}
+                onRemove={() => {
+                  setDevices((ds) => removeDevice(ds, selected));
+                  setSelected(null);
+                }}
+                onSelect={setSelected}
+              />
+            ) : (
+              <Rules plan={result} />
+            )}
+          </aside>
+          <div className="details">
+            <AdviceList plan={result} onSelect={setSelected} />
+            <Connections plan={result} />
+            <RouterConfig plan={result} />
+          </div>
+          {/* Stopka w siatce: panel po prawej sięga do końca strony i nie chowa się pod paskiem. */}
+          <footer>
+            Kryteria: ETSI EN 303 645 V3.1.3 (minimum bezpieczeństwa), CRA zał. III (urządzenia krytyczne). Polityka
+            połączeń według wzorca RFC 8520 (MUD) i NIST SP 1800-15. Opis modelu: docs/model.md.
+          </footer>
+        </main>
       </div>
-
-      <footer>
-        Kryteria: ETSI EN 303 645 V3.1.3 (minimum bezpieczeństwa), CRA zał. III (urządzenia krytyczne). Polityka
-        połączeń według wzorca RFC 8520 (MUD) i NIST SP 1800-15. Opis modelu: docs/model.md.
-      </footer>
     </>
   );
 }

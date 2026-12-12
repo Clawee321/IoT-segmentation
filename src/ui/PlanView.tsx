@@ -1,6 +1,7 @@
 import { ZONES, devicesN } from "../engine/index.ts";
 import type { DeviceResult, Plan, Segment } from "../engine/index.ts";
-import { endpointName, shortWhy } from "./common.tsx";
+import { DeviceTile, endpointName, shortWhy } from "./common.tsx";
+import { IconShield } from "./icons.tsx";
 
 interface Props {
   plan: Plan;
@@ -28,13 +29,16 @@ export function PlanView({ plan, selected, onSelect }: Props) {
         aria-pressed={d.id === selected}
         onClick={() => onSelect(d.id === selected ? null : d.id)}
       >
-        <span className="name">{d.name}</span>
-        <span className={why.warn ? "why warn" : "why"}>{why.text}</span>
-        {marks.map((f) => (
-          <span key={f.to + f.what} className={`mark ${f.status}`}>
-            {f.status === "exception" ? "przejście" : "utracone"}: {f.what} → {endpointName(plan, f.to)}
-          </span>
-        ))}
+        <DeviceTile kind={d.kind} zone={d.zone} size={d.role === "radio" ? "sm" : "md"} />
+        <span className="row-body">
+          <span className="name">{d.name}</span>
+          <span className={why.warn ? "why warn" : "why"}>{why.text}</span>
+          {marks.map((f) => (
+            <span key={f.to + f.what} className={`mark ${f.status}`}>
+              {f.status === "exception" ? "przejście" : "utracone"}: {f.what} → {endpointName(plan, f.to)}
+            </span>
+          ))}
+        </span>
       </button>
     );
   };
@@ -43,9 +47,9 @@ export function PlanView({ plan, selected, onSelect }: Props) {
     const members = plan.devices.filter((d) => d.segment === s.index && d.zone === zone && d.role !== "radio");
     if (!members.length) return null;
     return (
-      <div key={zone} className="group">
-        {s.zones.length > 1 && <h4 className={`zone-${zone}`}>{ZONES[zone].label}</h4>}
-        <ul>
+      <div key={zone} className={`group zone-${zone}`}>
+        {s.zones.length > 1 && <h4>{ZONES[zone].label}</h4>}
+        <ul className="devices">
           {members.map((d) => {
             const radio = plan.devices.filter((r) => r.hub === d.id);
             return (
@@ -77,7 +81,7 @@ export function PlanView({ plan, selected, onSelect }: Props) {
                 <span key={z} className={`bg-${z}`} />
               ))}
             </div>
-            <header>
+            <header className="segment-head">
               <h3>
                 {s.name}
                 <span className="count" title={devicesN(count)}>
@@ -85,11 +89,18 @@ export function PlanView({ plan, selected, onSelect }: Props) {
                 </span>
               </h3>
               <p className="meta">
-                {plan.router.networks ? `VLAN ${s.vlan}` : "wszystkie urządzenia razem"}
-                {s.isolation && " · izolacja klientów"}
+                {plan.router.networks ? <span className="chip mono">VLAN {s.vlan}</span> : "wszystkie urządzenia razem"}
+                {s.isolation && (
+                  <span className="chip">
+                    <IconShield size={12} />
+                    izolacja klientów
+                  </span>
+                )}
               </p>
             </header>
-            {count ? s.zones.map((z) => group(s, z)) : <p className="empty">Brak urządzeń.</p>}
+            <div className="segment-body">
+              {count ? s.zones.map((z) => group(s, z)) : <p className="empty">Brak urządzeń.</p>}
+            </div>
           </section>
         );
       })}

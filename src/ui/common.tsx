@@ -1,8 +1,32 @@
-import { HOUSEHOLD, INTERNET, KINDS, REQUIREMENTS, ZONES } from "../engine/index.ts";
-import type { DeviceResult, Plan, ZoneId } from "../engine/index.ts";
+import { HOUSEHOLD, INTERNET, KINDS, REQUIREMENTS, ZONES, statusLabel } from "../engine/index.ts";
+import type { DeviceResult, Flow, KindId, Plan, ZoneId } from "../engine/index.ts";
+import { IconArrowRight, IconBan, IconCheck, KindIcon } from "./icons.tsx";
 
+/** Strefa: kolor i nazwa tekstem. */
 export function Zone({ id }: { id: ZoneId }) {
-  return <span className={`zone-${id}`}>{ZONES[id].label}</span>;
+  return <span className={`zone-badge zone-${id}`}>{ZONES[id].label}</span>;
+}
+
+/** Ikona typu urządzenia na tle w kolorze strefy. */
+export function DeviceTile({ kind, zone, size = "md" }: { kind: KindId; zone: ZoneId; size?: "sm" | "md" | "lg" }) {
+  return (
+    <span className={`tile tile-${size} zone-${zone}`} aria-hidden="true">
+      <KindIcon kind={kind} size={size === "lg" ? 20 : size === "sm" ? 13 : 16} />
+    </span>
+  );
+}
+
+const STATUS_ICON = { allowed: IconCheck, exception: IconArrowRight, blocked: IconBan };
+
+/** Wynik połączenia: ikona, kolor i nazwa tekstem. */
+export function Status({ flow }: { flow: Flow }) {
+  const Icon = STATUS_ICON[flow.status];
+  return (
+    <span className={`pill status-${flow.status}`}>
+      <Icon size={12} />
+      {statusLabel(flow)}
+    </span>
+  );
 }
 
 type Option<T> = readonly [T, string];

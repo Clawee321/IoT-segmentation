@@ -44,9 +44,13 @@ TypeScript bez backendu: czysty silnik + React 19, Vite 8, Vitest; Node ≥ 22.1
 - `npm run build` → `app/index.html` (jeden plik, otwierany bez serwera; commitować razem ze źródłami)
 - `npm run report -- dom_rodzinny [--networks 0-3] [--no-isolation] [--format md|nft]`
 - Sprawozdanie (w `sprawozdanie/`): `latexmk -pdf sprawozdanie.tex`
+- Rys. 4.1 (`sprawozdanie/figures/interfejs.png`) to zrzut interfejsu: Chrome headless, okno 1440×1010, skala 1,5,
+  `app/index.html#dom=dom_rodzinny&sieci=3&izolacja=1&u=kamera_ogrod`; po zmianie wyglądu wygenerować ponownie i przebudować PDF.
 
 ## Konwencje
 - Silnik deterministyczny i bez zależności od UI; interfejs nie zawiera logiki modelu.
 - Komunikaty, uzasadnienia i dokumentacja po polsku, identyfikatory w kodzie po angielsku.
 - Interfejs: tylko istotne elementy, kolory stref stałe (Domownicy niebieski, Krytyczne bursztynowy, IoT zielony,
-  Niezaufane czerwony), nazwa strefy zawsze tekstem.
+  Niezaufane czerwony; te same wartości w `styles.css` i `sprawozdanie.tex`), nazwa strefy zawsze tekstem.
+  Wygląd aplikacji komercyjnej (pasek, karty, motyw jasny i ciemny); ikony typów urządzeń to własne SVG w
+  `src/ui/icons.tsx` – nowy typ w katalogu wymaga ikony (pilnuje tego `npm run check`).

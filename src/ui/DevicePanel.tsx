@@ -1,6 +1,7 @@
-import { HOUSEHOLD, KINDS, REQUIREMENTS, devicesN, statusLabel } from "../engine/index.ts";
+import { HOUSEHOLD, KINDS, REQUIREMENTS, devicesN } from "../engine/index.ts";
 import type { Answer, Device, Internet, Plan } from "../engine/index.ts";
-import { Choice, Zone, endpointName } from "./common.tsx";
+import { Choice, DeviceTile, Status, Zone, endpointName } from "./common.tsx";
+import { IconTrash, IconX } from "./icons.tsx";
 
 interface Props {
   plan: Plan;
@@ -28,17 +29,20 @@ export function DevicePanel({ plan, id, onChange, onRemove, onSelect }: Props) {
 
   return (
     <div className="panel">
-      <p className="eyebrow">
-        {kind.label}
-        <button type="button" className="link" onClick={() => onSelect(null)}>
-          zamknij
+      <header className="panel-head">
+        <DeviceTile kind={d.kind} zone={d.zone} size="lg" />
+        <div className="panel-title">
+          <p className="eyebrow">{kind.label}</p>
+          <h2>{d.name}</h2>
+        </div>
+        <button type="button" className="icon-btn" aria-label="Zamknij" title="Zamknij" onClick={() => onSelect(null)}>
+          <IconX />
         </button>
-      </p>
-      <h2>{d.name}</h2>
+      </header>
       <p className="verdict">
         <Zone id={d.zone} /> <span className="rule">reguła {d.rule}</span>
       </p>
-      <p>{d.reason}</p>
+      <p className="reason">{d.reason}</p>
 
       {assessed && (
         <>
@@ -99,14 +103,15 @@ export function DevicePanel({ plan, id, onChange, onRemove, onSelect }: Props) {
       {network.length > 0 && (
         <>
           <h3>Sieć Zigbee</h3>
-          <ul className="plain">
+          <ul className="zigbee">
             {network.map((r) => (
               <li key={r.id}>
-                <button type="button" className="link" onClick={() => onSelect(r.id)}>
-                  {r.name}
+                <button type="button" className="zigbee-item" onClick={() => onSelect(r.id)}>
+                  <DeviceTile kind={r.kind} zone={r.zone} size="sm" />
+                  <span className="name">{r.name}</span>
+                  {r.assessment.failed.length > 0 && <span className="flag warn">bez minimum</span>}
+                  {r.ownCritical && <span className="flag">krytyczne</span>}
                 </button>
-                {r.assessment.failed.length > 0 && <span className="warn"> – bez minimum</span>}
-                {r.ownCritical && <span className="muted"> – krytyczne</span>}
               </li>
             ))}
           </ul>
@@ -123,11 +128,11 @@ export function DevicePanel({ plan, id, onChange, onRemove, onSelect }: Props) {
               return (
                 <li key={`${f.type}-${f.from}-${f.to}-${f.what}`}>
                   <span>
-                    {inbound ? "od: " : "do: "}
+                    <span className="flow-dir">{inbound ? "od: " : "do: "}</span>
                     {other === HOUSEHOLD ? "sieci domowników" : endpointName(plan, other)}
                     <span className="muted"> · {f.what}{f.port ? `, ${f.port}` : ""}</span>
                   </span>
-                  <span className={`status ${f.status}`}>{statusLabel(f)}</span>
+                  <Status flow={f} />
                   {f.status !== "allowed" && <span className="flow-reason">{f.reason}</span>}
                 </li>
               );
@@ -140,9 +145,9 @@ export function DevicePanel({ plan, id, onChange, onRemove, onSelect }: Props) {
         <>
           <h3>Po przejęciu</h3>
           {d.role === "radio" ? (
-            <p>Łączy się tylko z hubem przez radio; dalej sięga tam, dokąd sięga hub.</p>
+            <p className="reach">Łączy się tylko z hubem przez radio; dalej sięga tam, dokąd sięga hub.</p>
           ) : (
-            <p>
+            <p className={d.reach.length ? "reach exposed" : "reach"}>
               {d.reach.length ? (
                 <>
                   <span className="dot" aria-hidden /> Może nawiązać połączenie z: {names(plan, d.reach)}.
@@ -158,7 +163,8 @@ export function DevicePanel({ plan, id, onChange, onRemove, onSelect }: Props) {
       )}
 
       <p className="actions">
-        <button type="button" className="btn" onClick={onRemove}>
+        <button type="button" className="btn btn-danger" onClick={onRemove}>
+          <IconTrash />
           {network.length ? `Usuń razem z siecią Zigbee (${network.length})` : "Usuń urządzenie"}
         </button>
       </p>
