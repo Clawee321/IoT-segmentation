@@ -1,9 +1,16 @@
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-.pytest_cache/
-build/
-dist/
 node_modules/
-frontend/tsconfig.tsbuildinfo
+*.tsbuildinfo
+.vite/
+
+# Python (wersja 1 projektu, historia git)
+.venv/
+__pycache__/
+
+# LaTeX – pliki pomocnicze sprawozdania
+sprawozdanie/*.aux
+sprawozdanie/*.fdb_latexmk
+sprawozdanie/*.fls
+sprawozdanie/*.log
+sprawozdanie/*.out
+sprawozdanie/*.synctex.gz
+sprawozdanie/*.toc

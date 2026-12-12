@@ -1,158 +1,102 @@
 # Źródła i ich weryfikacja
 
-Stan weryfikacji: 2026-12-11. Każde odwołanie w tabelach sprawdzono z tekstem dokumentu wymienionego
-w bibliografii, chyba że kolumna „Status” mówi inaczej. Wartości liczbowe modelu (wagi, punkty,
-progi) **nie** pochodzą z tych źródeł i pozostają ZAŁOŻENIEM (`docs/model.md` §6).
+Stan weryfikacji: 2026-12-12. „Sprawdzone” = odwołanie porównane z tekstem dokumentu. Elementy modelu,
+których źródła nie uzasadniają wprost, są w `docs/model.md` oznaczone jako ZAŁOŻENIE.
 
 ## 1. Bibliografia
 
 | Skrót | Dokument | Status |
 |---|---|---|
-| EN 303 645 | ETSI EN 303 645 V3.1.3 (2024-09), *CYBER; Cyber Security for Consumer Internet of Things: Baseline Requirements*. Najnowsza wersja w katalogu publikacji ETSI (stan na 2026-12-11). | sprawdzone |
-| EN 303 645 v2 | ETSI EN 303 645 V2.1.1 (2020-06) – wersja, z której prototyp wziął numery punktów. Tylko do porównania. | sprawdzone |
-| TS 103 701 | ETSI TS 103 701 V2.1.1 (2025-05), *Conformance Assessment of Baseline Requirements* – grupy testów dla provisions EN 303 645 V3.1.3. | sprawdzone |
-| TR 103 621 | ETSI TR 103 621 V2.1.1 (2025-07), *Guide to Cyber Security for Consumer Internet of Things* – przykłady wdrożeń dla każdej provision V3.1.3. | sprawdzone |
-| RFC 8520 | E. Lear, R. Droms, D. Romascanu, *Manufacturer Usage Description Specification*, IETF RFC 8520 (03.2019). | sprawdzone |
-| NIST SP 1800-15 | NIST SP 1800-15, *Securing Small-Business and Home IoT Devices: Mitigating Network-Based Attacks Using MUD*, wersja końcowa (05.2021), tomy A–D; cytowany tom B (*Approach, Architecture, and Security Characteristics*). | sprawdzone |
-| CRA | Rozporządzenie Parlamentu Europejskiego i Rady (UE) 2024/2847 z 23.10.2024 (*Cyber Resilience Act*), tekst z Dz.U. L 2024/2847; stosowane od 11.12.2027, art. 14 od 11.09.2026 (art. 71). Do rozporządzenia opublikowano sprostowania – przed cytowaniem w raporcie sprawdzić wersję skonsolidowaną. | sprawdzone (tekst pierwotny) |
-| Y.2060 | Recommendation ITU-T Y.2060 (06/2012), *Overview of the Internet of things*. | sprawdzone |
-| IoTWF | IoT World Forum (Cisco), *The Internet of Things Reference Model*, White Paper, 04.06.2014, 12 s. Egzemplarz z adresu cdn.iotwf.com (kopia Wayback Machine z 2015) nosi oznaczenie „DRAFT – Controlled Distribution”. | sprawdzone (z zastrzeżeniem: wersja oznaczona jako robocza – w raporcie podać to w opisie bibliograficznym). Wcześniej użyte źródło wtórne (A. El Hakim, Orange, 2018) nie jest już potrzebne. |
-| IoT-A ARM | M. Bauer, N. Bui, J. De Loof, C. Magerkurth, A. Nettsträter, J. Stefa, J.W. Walewski, *IoT Reference Model*, rozdz. 7 w: A. Bassi i in. (red.), *Enabling Things to Talk*, Springer 2013, s. 113–162, DOI 10.1007/978-3-642-40403-0_7 (open access, CC BY-NC). | sprawdzone (rozdz. 7; pozostałe rozdziały książki niesprawdzone). Uwaga: odsyłacze wewnątrz tekstu rozdziału mają błędną numerację („Sect. 7.1.x”) – cytować numery nagłówków (7.x). |
+| EN 303 645 | ETSI EN 303 645 V3.1.3 (2024-09), *CYBER; Cyber Security for Consumer Internet of Things: Baseline Requirements* | sprawdzone (klauzule 3.1, 5.1–5.5, tab. B.1) |
+| TS 103 701 | ETSI TS 103 701 V2.1.1 (2025-05), *Conformance Assessment of Baseline Requirements* – testy provisions EN 303 645 V3.1.3 | sprawdzone (2026-12-11; w modelu tylko jako odesłanie: sprawdzenie odpowiedzi o minimum) |
+| CRA | Rozporządzenie (UE) 2024/2847 (*Cyber Resilience Act*), Dz.U. L 2024/2847; stosowane od 11.12.2027, art. 14 od 11.09.2026 | sprawdzone: zał. I (2026-12-11, tekst pierwotny), zał. III pkt 12, 16–19 (2026-12-12, przedruk springlex.eu). Przed oddaniem raportu sprawdzić sprostowania w wersji skonsolidowanej EUR-Lex |
+| PSTI | UK Product Security and Telecommunications Infrastructure Act 2022 i rozporządzenie wykonawcze 2023; wymagania obowiązują od 29.04.2024 | sprawdzone na stronie rządu UK (gov.uk), bez tekstu ustawy |
+| Check Point 2020 | Check Point Research, *Don't be silly – it's only a lightbulb*, 02.2020; CVE-2020-6007 | sprawdzone (streszczenie badania i opis na blogu Check Point) |
+| RFC 8520 | E. Lear, R. Droms, D. Romascanu, *Manufacturer Usage Description Specification*, IETF RFC 8520 (03.2019) | sprawdzone (2026-12-11) |
+| NIST SP 1800-15 | NIST SP 1800-15, *Securing Small-Business and Home IoT Devices: Mitigating Network-Based Attacks Using MUD* (05.2021), tom B | sprawdzone (2026-12-11) |
+| NSA 2023 | NSA, *Best Practices for Securing Your Home Network*, Cybersecurity Information Sheet, 22.02.2023 | **częściowo**: potwierdzone tylko streszczenie (zalecenie segmentacji sieci bezprzewodowej); PDF niedostępny (HTTP 403). TODO: dosłowne brzmienie zalecenia |
+| Y.2060 | Recommendation ITU-T Y.2060 (06/2012), *Overview of the Internet of things* | sprawdzone (2026-12-11) |
+| IoT-A ARM | M. Bauer i in., *IoT Reference Model*, rozdz. 7 w: A. Bassi i in. (red.), *Enabling Things to Talk*, Springer 2013, DOI 10.1007/978-3-642-40403-0_7 | sprawdzone (rozdz. 7) |
 
-## 2. Kryteria osi Z ↔ EN 303 645 V3.1.3
+## 2. Minimum bezpieczeństwa ↔ EN 303 645 V3.1.3
 
-Numery klauzul (§5.1, §5.2, §5.3, §5.5, §5.6, §5.9) są w V3.1.3 **takie same** jak w V2.1.1 – numery
-z prototypu były poprawne na poziomie klauzul. Zmieniły się pojedyncze provisions (sekcja 3).
-Kolumna M/R: status z tabeli B.1 normy (M – obowiązkowe, R – rekomendacja; C/F – warunkowe).
+Status z tab. B.1 normy: M – obowiązkowe; C(n) – warunek zastosowania; F(x) – wymagana cecha urządzenia.
 
-| Kryterium | Klauzula | Provisions użyte do zdefiniowania poziomów | M/R | Test (TS 103 701) | Przykłady (TR 103 621) | CRA |
-|---|---|---|---|---|---|---|
-| `cred` hasła | §5.1 No universal default passwords | 5.1-1, 5.1-2, 5.1-4 | M, M, M | grupy 5.1-1, 5.1-2, 5.1-4 | §6.1, §6.2, §6.4 | zał. I cz. I pkt 2 lit. b, d |
-| `upd` aktualizacje | §5.3 Keep software updated | 5.3-1, 5.3-2, 5.3-4A, 5.3-4B, 5.3-10, 5.3-15A | R, M, R, R, M, R | grupy 5.3-1, 5.3-2, 5.3-4A, 5.3-4B, 5.3-9, 5.3-10 | §6.9, §6.10, §6.12A, §6.12B, §6.17, §6.18 | zał. I cz. I pkt 2 lit. c; cz. II pkt 7, 8 |
-| `vuln` podatności | §5.2 Implement a means to manage reports of vulnerabilities | 5.2-1 | M | grupa 5.2-1 | §6.6 | zał. I cz. II pkt 5, 6; art. 14 |
-| `enc` szyfrowanie | §5.5 Communicate securely; §5.8 Ensure that personal data is secure | 5.5-1, 5.5-7, 5.8-1, 5.8-2 | M, M, R, M | grupy 5.5-1, 5.5-7, 5.8-1, 5.8-2 | §6.29, §6.35, §6.48, §6.49 | zał. I cz. I pkt 2 lit. e, f |
-| `surf` powierzchnia ataku | §5.6 Minimize exposed attack surfaces; §5.5 | 5.6-1, 5.6-2, 5.6-5, 5.5-4 | M, M, R, R | grupy 5.6-1, 5.6-2, 5.6-5, 5.5-4 | §6.32, §6.37, §6.38, §6.41 | zał. I cz. I pkt 2 lit. j |
-| `res` działanie bez internetu | §5.9 Make systems resilient to outages | 5.9-1, 5.9-2 | R, R | grupy 5.9-1, 5.9-2 | §6.51, §6.52 | zał. I cz. I pkt 2 lit. h |
+| Wymaganie w modelu | Provision | Status | Treść provision (sprawdzona) |
+|---|---|---|---|
+| hasła | 5.1-1 | M F(a) | „Where passwords are used to authenticate users against the device or for machine-to-machine authentication, and in any state other than the factory default, all consumer IoT device passwords shall be unique per device or defined by the user.” F(a): hasła mogą być używane do uwierzytelniania |
+| zgłaszanie podatności | 5.2-1 | M | „The manufacturer shall make a vulnerability disclosure policy publicly available.” – co najmniej kontakt, termin potwierdzenia zgłoszenia, terminy informacji o postępie |
+| aktualizacje | 5.3-2 | M C(15) | „The consumer IoT device shall have a secure update mechanism unless the device has a resource constraint determined by the use case that prevents the implementation.” |
+| aktualizacje | 5.3-13 | M | „The manufacturer shall publish, in an accessible way that is clear and transparent to the user, the defined support period.” |
+| szyfrowanie | 5.5-1 | M | „The consumer IoT device shall use best practice cryptography to communicate securely.” |
 
-Przypisanie provisions do poziomów skali (pole `note` w `data/rubric.yaml`) jest **interpretacją
-autorów** – norma nie definiuje poziomów 0–10. Status M/R może posłużyć przy kalibracji wag:
-obecnie najniższą wagę (0,10) ma `res`, którego provisions są wyłącznie rekomendacjami (R).
+Odpowiedź „tak” w modelu oznacza spełnienie provision. Przy 5.1-1 urządzenie bez haseł spełnia
+wymaganie (warunek F(a) nie zachodzi). Przy 5.3-2 i 5.3-13 model łączy oba provisions w jedno pytanie:
+aktualizacje są dostarczane i okres wsparcia trwa – urządzenie po końcu wsparcia nie spełnia minimum.
 
-Przydatne dla modelu fragmenty V3.1.3 (sprawdzone):
+Izolacja klientów i strefa Niezaufane:
 
-- **5.3-15A** „For devices that cannot have their software updated, the consumer IoT device should be isolable”
-  oraz definicja *isolable* w §3.1 (możliwość odłączenia od sieci albo umieszczenia w wydzielonym środowisku) –
-  bezpośrednie uzasadnienie strefy izolującej dla urządzeń bez aktualizacji.
-- **5.8-2 NOTE** – strumień wideo z kamery domowej jako przykład *sensitive personal data*.
-- **5.5-4 EXAMPLE 2** – Smart TV udostępniający media w sieci domowej bez uwierzytelnienia (DLNA).
-- **5.3-2 EXAMPLE 4** – czujnik bateryjny z ograniczeniami zasobów może nie mieć bezpiecznego mechanizmu aktualizacji.
-- **§5.1** (tekst objaśniający) – uniwersalne hasła domyślne jako źródło wielu problemów bezpieczeństwa IoT.
-- **§5.2** (tekst objaśniający) – „In the IoT industry, CVD is currently not well-established”.
+- **definicja *isolable*** (§3.1): „able to be removed from the network it is connected to, where any
+  functionality loss caused is related only to that connectivity and not to its main function; alternatively,
+  able to be placed in a self-contained environment with other devices if and only if the integrity of devices
+  within that environment can be ensured”,
+- **5.3-15A** (R C(3)): „For devices that cannot have their software updated, the consumer IoT device should be isolable.”
 
-## 3. Zmiany V2.1.1 → V3.1.3 istotne dla projektu
+Wniosek modelu (interpretacja): urządzenia bez minimum trafiają do wydzielonej sieci, a skoro nie da się
+zapewnić integralności urządzeń w tej sieci, działa w niej izolacja klientów.
 
-| V2.1.1 | V3.1.3 | Wpływ |
+## 3. Urządzenia krytyczne ↔ CRA, zał. III (produkty ważne, klasa I)
+
+| Pkt | Treść (skrót) | W modelu |
 |---|---|---|
-| 5.3-4 „Automatic mechanisms should be used for software updates” | 5.3-4 **Void**; 5.3-4A (mechanizm konfigurowalny jako automatyczny), 5.3-4B (aktywacja przy inicjalizacji po zgodzie użytkownika) | poziom `upd: auto` odwołuje się do 5.3-4A/4B |
-| 5.3-6 (automatyczne aktualizacje i powiadomienia włączone po inicjalizacji, konfigurowalne) | 5.3-6 **Void**; 5.3-6A, 5.3-6B (użytkownik może włączać/wyłączać) | nieużywane w modelu |
-| 5.3-15 „constrained devices … should be isolable and hardware replaceable” | 5.3-15 **Void**; 5.3-15A (isolable), 5.3-15B (wymienialny sprzęt); bez ograniczenia do *constrained devices* | uzasadnienie izolacji dotyczy każdego urządzenia bez aktualizacji |
-| 5.3-2, 5.1-5: wyjątek dla *constrained device* | wyjątek tylko przy ograniczeniu zasobów wynikającym z zastosowania (5.3-2 NOTE 4: nie z powodów ekonomicznych) | brak aktualizacji w tanim urządzeniu nie jest usprawiedliwiony normą |
-| 5.6-4 (interfejs debug wyłączony programowo) | 5.6-4 **Void**; 5.6-4A, 5.6-4B | nieużywane w modelu |
-| 5.13-1 | 5.13-1 **Void**; 5.13-1A, 5.13-1B | nieużywane w modelu |
+| 12 | routery, modemy do połączenia z internetem, przełączniki | router – punkt egzekwowania podziału (nie jest oceniany) |
+| 16 | asystenci głosowi smart home ogólnego przeznaczenia | głośnik z asystentem – krytyczny |
+| 17 | produkty smart home z funkcjami bezpieczeństwa, w tym inteligentne zamki, kamery bezpieczeństwa, systemy monitorowania dzieci, systemy alarmowe | zamek, kamera, niania, alarm – krytyczne |
+| 18, 19 | zabawki z funkcjami interakcji, urządzenia noszone do monitorowania zdrowia | poza katalogiem modelu |
 
-Test `tests/test_schema.py::test_criteria_sources_cite_verified_v313` pilnuje, żeby rubryka nie cytowała
-provisions oznaczonych w V3.1.3 jako *Void*.
+Odpowiedniki minimum w wymaganiach zasadniczych CRA (zał. I, tekst pierwotny): hasła – cz. I pkt 2 lit. b
+i d; aktualizacje – cz. I pkt 2 lit. c, cz. II pkt 7 i 8; zgłaszanie podatności – cz. II pkt 5 i 6;
+szyfrowanie – cz. I pkt 2 lit. e i f.
 
-## 4. Polityka stref i przepływy ↔ RFC 8520, NIST SP 1800-15
+## 4. PSTI (Wielka Brytania)
 
-Domyślne „deny” i lista dozwolonych przepływów dla strefy to wzorzec MUD. Przypisanie typów
-przepływów do stref S1–S3 jest ZAŁOŻENIEM projektu (`zone_policy_source`), uzasadnionym poniższymi
-fragmentami (`zone_policy_refs` w `data/rubric.yaml`).
+Od 29.04.2024 producent urządzeń konsumenckich podłączanych do sieci musi: nie stosować uniwersalnych
+haseł domyślnych, publikować sposób zgłaszania problemów bezpieczeństwa i publikować minimalny okres
+dostarczania aktualizacji bezpieczeństwa. Odpowiadają one provisions 5.1-1, 5.2-1 i 5.3-13 – trzem
+z czterech wymagań minimum w modelu.
+
+## 5. Hub Zigbee jako najsłabsze ogniwo ↔ Check Point 2020
+
+Badacze przejęli żarówkę Zigbee, a przez nią – wykorzystując podatność mostka w obsłudze Zigbee
+(CVE-2020-6007) – sam mostek, jedyne urządzenie obecne jednocześnie w sieci Zigbee i w sieci IP. Z mostka
+atak przechodzi do sieci IP. W modelu: hub jest zaufany tylko razem z całą swoją siecią Zigbee, a urządzenia
+Zigbee należą do strefy huba (reguła 2).
+
+## 6. Polityka połączeń ↔ RFC 8520, NIST SP 1800-15
 
 | Element modelu | Źródło | Treść |
 |---|---|---|
-| polityka strefy = allowlista + „deny all other access” | RFC 8520 §1.7 | przykładowe polityki kończą się „Deny all other access”; klasy `local-networks`, `controller`, `my-controller`, `manufacturer`, `same-manufacturer` |
-| przepływ „ruch z Rdzenia” (`cli`) jako osobna kategoria | RFC 8520 §4.6–4.7, §4.8 | klasy kontrolerów lokalnych; `direction-initiated` – kierunek inicjowania połączenia TCP |
-| allowlista chmury producenta w szkicu nftables | RFC 8520 §8 | `dst-dnsname` – reguły ACL z nazwami domen dla urządzeń z kontrolerem w chmurze |
-| przepływ aktualizacji dozwolony w każdej strefie IoT | NIST SP 1800-15B §4.1.2 | „an IoT device's MUD file must explicitly permit the IoT device to receive traffic from the update server” |
-| ruch north/south i east/west | NIST SP 1800-15B §4.1.1 | reguły MUD ograniczają ruch do internetu oraz do innych urządzeń w sieci lokalnej |
-| pesymistyczna osiągalność wewnątrz strefy | NIST SP 1800-15B §3.4.1 | przejęte urządzenie IoT może atakować urządzenia w sieci lokalnej, w której działa |
-| segmentacja nie zastępuje aktualizacji; profil to sugestia | RFC 8520 §1.1; NIST SP 1800-15B §4 | MUD „will never replace the need for manufacturers to patch vulnerabilities”; decyzja należy do administratora sieci lokalnej; architektura NIST obejmuje trzy formy ochrony, w tym automatyczne aktualizacje obok MUD |
-| strefa izolująca dla urządzeń bez aktualizacji | EN 303 645 V3.1.3 5.3-15A, §3.1 | zob. sekcja 2 |
+| domyślne „deny”, dozwolone tylko opisane połączenia | RFC 8520 §1.7 | przykładowe polityki MUD kończą się „Deny all other access” |
+| internet tylko do usług producenta | RFC 8520 §8 | reguły z nazwami domen (`dst-dnsname`) dla urządzeń z kontrolerem w chmurze; klasy `manufacturer`, `controller` |
+| kierunek inicjowania połączenia | RFC 8520 §4.6–4.8 | `direction-initiated` – kto inicjuje połączenie TCP |
+| ruch do internetu i do urządzeń lokalnych | NIST SP 1800-15B §4.1.1 | reguły MUD ograniczają ruch do internetu (north/south) i do innych urządzeń w sieci lokalnej (east/west) |
+| pesymistyczny zasięg wewnątrz sieci | NIST SP 1800-15B §3.4.1 | przejęte urządzenie IoT może atakować urządzenia w sieci lokalnej, w której działa |
+| segmentacja nie zastępuje aktualizacji | RFC 8520 §1.1 | MUD „will never replace the need for manufacturers to patch vulnerabilities” |
 
-## 5. Warstwy i punkty egzekwowania ↔ ITU-T Y.2060
+## 7. Tło: warstwy, bramki, domeny zaufania
 
-| Element modelu | Y.2060 | Treść |
+| Element modelu | Źródło | Treść |
 |---|---|---|
-| warstwy: urządzenie – sieć – usługi/chmura – aplikacja | §8 | model odniesienia: warstwa aplikacji, warstwa wsparcia usług i aplikacji, warstwa sieci, warstwa urządzeń; zdolności zarządzania i bezpieczeństwa przekrojowo |
-| Zigbee dziedziczy strefę huba | §8.4 (gateway capabilities) | bramka obsługuje urządzenia przez różne technologie (m.in. ZigBee) i konwertuje protokoły między warstwą urządzeń a warstwą sieci – urządzenie Zigbee komunikuje się z siecią IP tylko przez bramkę |
-| punkt egzekwowania na routerze (VLAN + firewall) | §8.3, §8.6 | warstwa sieci: AAA i kontrola zasobów dostępu; zdolności bezpieczeństwa warstwy sieci: autoryzacja, uwierzytelnienie, poufność |
-| aktualizacje jako funkcja zarządzania | §8.5 | zarządzanie urządzeniem obejmuje aktualizację firmware/oprogramowania |
+| urządzenie Zigbee łączy się z siecią IP tylko przez bramkę | Y.2060 §8.4 | bramka obsługuje urządzenia w różnych technologiach (m.in. ZigBee) i tłumaczy protokoły między warstwą urządzeń a siecią |
+| router jako punkt egzekwowania | Y.2060 §8.3, §8.6 | warstwa sieci: AAA, kontrola dostępu; zdolności bezpieczeństwa warstwy sieci |
+| strefy jako domeny zaufania | IoT-A ARM §7.7.1 | w złożonych systemach IoT wyznacza się domeny, do których stosuje się wybrane aspekty modelu zaufania |
+| przejście tylko dla urządzenia, do którego nie sięga niezaufane | IoT-A ARM §7.5.2 | „for a security policy to be effective, it must ensure that there is no functionality provided by a component that would circumvent the policy and provide unauthorised access” |
+| hub filtruje ruch sieci radiowej | IoT-A ARM §7.7.2.1 | bramka między domeną urządzeń ograniczonych a resztą sieci może filtrować ruch według polityk |
 
-## 5a. Bezpieczeństwo jako funkcja przekrojowa i domeny zaufania ↔ IoT-A ARM (rozdz. 7)
+## 8. TODO
 
-| Element modelu | IoT-A ARM | Treść |
-|---|---|---|
-| strefy jako domeny zaufania z osobną polityką | §7.7.1 (Trust Model domains) | w złożonych systemach IoT należy wyznaczyć domeny, z których każda obejmuje określony zbiór podmiotów, do których stosują się wybrane aspekty modelu zaufania |
-| wyjątek przepływu jako obejście polityki (wyjątek do NAS otwiera drogę do Rdzenia) | §7.5.2 | „for a security policy to be effective, it must ensure that there is no functionality provided by a component that would circumvent the policy and provide unauthorised access”; Security i Management to grupy funkcjonalne przekrojowe (rys. 7.11) |
-| Zigbee dziedziczy strefę huba; hub jako punkt egzekwowania dla sieci radiowej | §7.6.3.1, §7.7.2.1 | konfiguracja bramkowa WiFi ↔ ZigBee z translacją protokołów (rys. 7.18); bramka między domeną urządzeń ograniczonych a nieograniczonych może filtrować ruch do i od dołączonych węzłów według polityk sieci |
-| kryteria osi Z (uwierzytelnianie, szyfrowanie) jako część warstwy bezpieczeństwa | §7.5.2.6, §7.7.2 | Security FG: rejestracja klientów, autoryzacja, bezpieczna komunikacja; model bezpieczeństwa z warstwami Service / Communication / Application Security; komponenty: Authorization, Identity Management, Trust and Reputation, Authentication, key exchange and management |
-| bramka jako lokalna kotwica zaufania | §7.7.1 (Trust anchor) | kotwica zaufania może być lokalna dla podsieci, np. bramka |
-
-## 5b. Poziomy modelu IoT World Forum (biała księga 2014)
-
-Poziomy (rys. 1, s. 3): 1 Physical Devices & Controllers, 2 Connectivity, 3 Edge (Fog) Computing,
-4 Data Accumulation, 5 Data Abstraction, 6 Application, 7 Collaboration & Processes; poziomy dolne – „Edge”,
-górne – „Center”.
-
-Sprawdzone fragmenty przydatne dla modelu:
-
-- **Poziom 2** (rys. 3, s. 5): obejmuje m.in. „Switching and routing”, „Translation between protocols”,
-  „Security at the network level”; „Level 2 functionality focuses on East-West communications”.
-- **Poziom 2** (s. 4): „some legacy devices aren't IP-enabled, which will require introducing communication gateways”.
-- **Poziom 4** (s. 7, podsumowanie niższych poziomów): na poziomie 2 mogą zachodzić „protocol translation or
-  application of network security policy”.
-- **Poziom 3** (rys. 4, s. 6): „Level 3 functionality focuses on North-South communications”; m.in. inspekcja zawartości pakietów.
-- **Kierunek przepływów** (s. 3): w trybie sterowania informacja płynie od poziomu 7 do 1, w trybie monitorowania odwrotnie.
-- **Security in the IoT** (s. 11): środki bezpieczeństwa muszą „Secure each device or system”, „Provide security for
-  all processes at each level”, „Secure movement and communication between each level, whether north- or south-bound”;
-  rys. 10 (s. 12): bezpieczeństwo przenika cały model (m.in. Secure Network Access, Secure Communications,
-  Authentication/Authorization, Identity Management).
-
-Umiejscowienie frameworku (interpretacja autorów, ZAŁOŻENIE):
-
-| Poziom | Element modelu |
-|---|---|
-| 1 Physical Devices & Controllers | urządzenia oceniane – „Secure each device” ↔ oś Z |
-| 2 Connectivity | punkt egzekwowania: router, VLAN-y stref, reguły nftables („application of network security policy”); ruch east-west ↔ graf osiągalności; hub Zigbee jako bramka dla urządzeń bez IP |
-| 3 Edge (Fog) Computing | ruch north-south; w modelu nieobecny (brak inspekcji treści) |
-| 4–6 | chmura producenta – zewnętrzny koniec przepływów `cloud` i `upd`, poza zakresem oceny |
-| 7 Collaboration & Processes | użytkownicy i ich urządzenia w Rdzeniu (C); przepływ `cli` = wzorzec sterowania (od góry w dół) |
-
-## 6. CRA – kontekst regulacyjny
-
-- Zał. I cz. I – wymagania dotyczące właściwości produktu (powiązania z kryteriami: sekcja 2).
-- Zał. I cz. II – obsługa podatności przez producenta (pkt 5: polityka CVD; pkt 6: adres kontaktowy; pkt 7–8: dystrybucja aktualizacji).
-- Art. 13 ust. 8 – obsługa podatności przez okres wsparcia; art. 14 – zgłaszanie aktywnie wykorzystywanych podatności (od 11.09.2026).
-- Zał. III, klasa I (produkty ważne): pkt 12 – routery i modemy (punkt egzekwowania w tym modelu), pkt 16 – asystenci głosowi smart home ogólnego przeznaczenia (archetyp `speaker`), pkt 17 – produkty smart home z funkcjami bezpieczeństwa, w tym zamki, kamery bezpieczeństwa, nianie elektroniczne (archetypy `lock`, `cheap_cam`/`local_cam` w roli kamery wejściowej i niani).
-
-CRA nie zmienia oceny urządzeń już używanych w domu; w raporcie może uzasadniać, które kryteria staną się
-wymogiem rynkowym od 11.12.2027.
-
-## 7. Proweniencja atrybutów archetypów
-
-Pole `note` każdego atrybutu urządzenia ocenianego (`data/archetypes.yaml`):
-
-- `declared` – warunek przynależności do archetypu (co producent musi zadeklarować) i grupa testów
-  TS 103 701, którą można sprawdzić egzemplarz; po sprawdzeniu wynik trafia do scenariusza jako
-  `overrides` (proweniencja `tested`);
-- `assumed` – podstawa hipotezy: cytowany fragment EN 303 645 lub NIST SP 1800-15, a gdy go brak –
-  „Hipoteza o klasie urządzeń bez źródła” i sposób sprawdzenia.
-
-Test `test_assessed_archetype_attributes_have_notes` wymaga notatki dla każdego atrybutu urządzenia
-ocenianego, a dla `declared` – wskazania procedury weryfikacji.
-
-## 8. Pozostałe TODO
-
-- CRA – przed oddaniem raportu sprawdzić sprostowania w wersji skonsolidowanej EUR-Lex.
-- Atrybuty `declared` w archetypach Zigbee (`enc`) – potwierdzić w dokumentacji stosu Zigbee.
+- NSA 2023 – dosłowne brzmienie zalecenia segmentacji (PDF niedostępny automatycznie; pobrać ręcznie).
+- CRA – sprawdzić sprostowania w wersji skonsolidowanej EUR-Lex.
+- PSTI – przy cytowaniu w raporcie podać rozporządzenie (*The Product Security and Telecommunications
+  Infrastructure (Security Requirements for Relevant Connectable Products) Regulations 2023*) i sprawdzić
+  numery jego przepisów w tekście.
