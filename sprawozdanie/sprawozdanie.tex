@@ -19,17 +19,17 @@
 \newcommand{\rodzajPracyNo}{5}
 
 % TODO: uzupełnić dane autora, numer albumu i prowadzącego
-\author{Imię Nazwisko}
-\studentID{XX-??????}
+\author{Wiktor Czapka, Tomasz Drygaś}
+\studentID{173610, 169531}
 
-\title{Segmentacja sieci inteligentnego domu -- zasady przydziału urządzeń IoT do stref}
+\title{Metody i środki segmentacji urządzeń w sieciach smart home - zasady doboru grup urządzeń}
 \titleEN{Smart home network segmentation -- rules for assigning IoT devices to zones}
 
-\supervisor{(tytuł) Imię i nazwisko prowadzącego}
+\supervisor{dr inż. Marek Bolanowski}
 \supervisorEN{(academic degree) Name of the supervisor}
 
-\abstract{Sprawozdanie opisuje metodę podziału urządzeń inteligentnego domu na strefy sieci i~jej implementację. O~każde urządzenie IoT model pyta, czy spełnia minimum bezpieczeństwa (cztery wymagania obowiązkowe ETSI EN 303 645), czy jest krytyczne (załącznik III CRA) i~jakich połączeń potrzebuje. Pięć reguł przydziela strefy, a~pięć kolejnych rozstrzyga połączenia między sieciami routera. W~domu referencyjnym liczba urządzeń IoT, które po przejęciu mogą sięgnąć urządzenia krytycznego, spada z~13 do 5, a~sieci domowników -- z~13 do 2; żadne z~nich nie jest niezaufane.}
-\abstractEN{The report presents a method for dividing smart home devices into network zones and its implementation. For each IoT device the model asks whether it meets the security baseline (four mandatory provisions of ETSI EN 303 645), whether it is critical (Annex III of the CRA) and which connections it needs. Five rules assign zones and five more decide on connections between router networks. In the reference home the number of IoT devices that, once compromised, can reach a critical device drops from 13 to 5, and the household network from 13 to 2; none of them is untrusted.}
+\abstract{W~sprawozdaniu przedstawiono metodę podziału urządzeń inteligentnego domu na strefy sieci oraz narzędzie, które ją realizuje. Dla każdego urządzenia IoT model ustala, czy spełnia ono minimum bezpieczeństwa (cztery obowiązkowe wymagania ETSI EN 303 645), czy jest krytyczne (załącznik III CRA) i~jakich połączeń potrzebuje. Na tej podstawie pięć reguł przydziela urządzenie do strefy, a~pięć kolejnych decyduje, które połączenia między sieciami routera zostaną dopuszczone. W~domu referencyjnym liczba urządzeń IoT, które po przejęciu mogą dotrzeć do urządzenia krytycznego, spada z~13 do 5, a~do sieci domowników -- z~13 do 2. Żadne z~nich nie jest niezaufane.}
+\abstractEN{The report presents a method for dividing smart home devices into network zones, together with a tool that applies it. For each IoT device the model establishes whether it meets the security baseline (four mandatory provisions of ETSI EN 303 645), whether it is critical (Annex III of the CRA) and which connections it needs. Based on this, five rules assign the device to a zone and five more decide which connections between router networks are allowed. In the reference home, the number of IoT devices that could reach a critical device once compromised drops from 13 to 5, and the number that could reach the household network drops from 13 to 2. None of them is untrusted.}
 
 \keywords{IoT, segmentacja sieci, inteligentny dom, ETSI EN 303 645, CRA}
 \keywordsEN{IoT, network segmentation, smart home, ETSI EN 303 645, CRA}
@@ -100,15 +100,15 @@
 \addcontentsline{toc}{section}{Wykaz pojęć i skrótów}
 
 \begin{tabularx}{\textwidth}{@{}p{3.6cm}L@{}}
-minimum bezpieczeństwa & cztery wymagania obowiązkowe ETSI EN 303 645 (5.1-1, 5.2-1, 5.3-2 i~5.3-13, 5.5-1) \\
-urządzenie zaufane & urządzenie, o~którym wiadomo, że spełnia minimum; hub -- razem z~całą swoją siecią Zigbee \\
-urządzenie krytyczne & urządzenie, którego przejęcie otwiera drzwi albo daje obraz lub dźwięk z~domu (klasy z~zał. III CRA) \\
-strefa & grupa urządzeń o~tym samym poziomie ochrony: Domownicy, Krytyczne, IoT, Niezaufane \\
-sieć & sieć routera (VLAN) -- realizuje jedną strefę albo kilka połączonych \\
-sieć płaska & jedna sieć dla wszystkich urządzeń; punkt odniesienia dla miar \\
-izolacja klientów & funkcja punktu dostępowego: urządzenia w~jednej sieci nie łączą się ze sobą, tylko z~routerem \\
-przejście & wyjątek w~zaporze dla jednej pary urządzeń i~jednego portu, w~stronę sieci bardziej chronionej \\
-zasięg & urządzenia z~adresem IP, z~którymi dane urządzenie może samo nawiązać połączenie \\
+minimum bezpieczeństwa & cztery obowiązkowe wymagania normy ETSI EN 303 645 (5.1-1, 5.2-1, 5.3-2 i~5.3-13, 5.5-1) \\
+urządzenie zaufane & urządzenie, o~którym wiadomo, że spełnia minimum bezpieczeństwa; w~przypadku huba -- razem z~całą jego siecią Zigbee \\
+urządzenie krytyczne & urządzenie, którego przejęcie pozwala otworzyć drzwi albo zobaczyć lub usłyszeć, co dzieje się w~domu (klasy z~zał. III CRA) \\
+strefa & grupa urządzeń objętych tym samym poziomem ochrony: Domownicy, Krytyczne, IoT lub Niezaufane \\
+sieć & sieć routera (VLAN), w~której znajduje się jedna strefa albo kilka połączonych stref \\
+sieć płaska & jedna wspólna sieć dla wszystkich urządzeń; punkt odniesienia przy porównaniach \\
+izolacja klientów & funkcja punktu dostępowego, dzięki której urządzenia w~tej samej sieci nie mogą łączyć się ze sobą, a~jedynie z~routerem \\
+przejście & wyjątek w~zaporze dla jednej pary urządzeń i~jednego portu, otwierany w~stronę sieci lepiej chronionej \\
+zasięg & urządzenia z~adresem IP, z~którymi dane urządzenie może samodzielnie nawiązać połączenie \\
 CRA & \emph{Cyber Resilience Act}, rozporządzenie (UE) 2024/2847 \\
 MUD & \emph{Manufacturer Usage Description}, RFC 8520 \\
 NAS & \emph{Network Attached Storage}, serwer plików w~sieci domowej \\
@@ -120,13 +120,13 @@ VLAN & wirtualna sieć lokalna \\
 \section{Wstęp}
 \label{sec:wstep}
 
-W~typowym domu kilkanaście lub kilkadziesiąt urządzeń jest podłączonych do sieci: kamery, zamki, głośniki z~asystentem, telewizory, sprzęt AGD, żarówki i~czujniki. Zwykle pracują w~jednej sieci razem z~komputerami, telefonami i~serwerem plików domowników. W~takiej sieci płaskiej przejęcie dowolnego urządzenia daje napastnikowi drogę do wszystkich pozostałych.
+Do sieci w~typowym domu podłączonych jest dziś kilkanaście, a~nierzadko kilkadziesiąt urządzeń: kamery, zamki, głośniki z~asystentem głosowym, telewizory, sprzęt AGD, żarówki i~czujniki. Najczęściej wszystkie działają w~tej samej sieci co komputery, telefony i~domowy serwer plików. W~takiej sieci, nazywanej płaską, wystarczy przejąć jedno, nawet najmniej istotne urządzenie, aby mieć otwartą drogę do wszystkich pozostałych.
 
-Zabezpieczenia urządzeń konsumenckich są nierówne. Norma ETSI EN 303 645 wskazuje uniwersalne hasła domyślne jako źródło wielu problemów bezpieczeństwa IoT i~zauważa, że skoordynowane ujawnianie podatności nie jest jeszcze w~branży IoT dobrze ugruntowane \cite{en303645}. Użytkownik nie poprawi oprogramowania urządzenia, ale może zmienić sieć, w~której ono pracuje. Segmentacja -- podział na osobne sieci z~zaporą między nimi -- jest środkiem dostępnym bez udziału producenta.
+Poziom zabezpieczeń urządzeń konsumenckich bywa bardzo różny. Norma ETSI EN 303 645 wskazuje uniwersalne hasła domyślne jako przyczynę wielu problemów z~bezpieczeństwem IoT i~zauważa, że skoordynowane ujawnianie podatności wciąż nie jest w~tej branży dobrze ugruntowane \cite{en303645}. Użytkownik nie ma wpływu na oprogramowanie urządzenia, może jednak zdecydować, w~jakiej sieci ono pracuje. Segmentacja, czyli podział na osobne sieci oddzielone zaporą, to zabezpieczenie, które można wdrożyć samodzielnie, bez udziału producenta.
 
-Konfiguracja VLAN-ów nie jest tu główną trudnością. Trudniej zdecydować, \emph{które} urządzenie umieścić w~\emph{której} sieci i~\emph{które} połączenia między sieciami przepuścić. Ta decyzja zależy od całego domu, nie tylko od pojedynczego urządzenia: hub łączy w~jedną całość urządzenia radiowe różnej jakości, wyjątek w~zaporze dla jednego urządzenia może otworzyć drogę jego sąsiadom, a~router operatora często ma poza siecią domowników tylko sieć dla gości.
+Sama konfiguracja VLAN-ów nie jest największym problemem. Znacznie trudniej odpowiedzieć na pytanie, \emph{które} urządzenie umieścić w~\emph{której} sieci i~\emph{które} połączenia między sieciami przepuścić. Odpowiedź zależy nie tylko od samego urządzenia, lecz od całego domu. Hub spina w~jedną całość urządzenia radiowe o~bardzo różnej jakości, wyjątek w~zaporze zrobiony dla jednego urządzenia może otworzyć drogę także jego sąsiadom, a~router od operatora często oferuje poza siecią domowników jedynie sieć dla gości.
 
-\textbf{Celem projektu} było ustalenie zasad przydziału urządzeń smart home do grup (stref) i~wykonanie narzędzia, które dla zadanego domu wyznacza podział, decyzje o~połączeniach i~efekt podziału. Założono, że mechanika ma być prosta do wyjaśnienia: każda decyzja wynika z~jednej reguły i~ma jednozdaniowe uzasadnienie. \textbf{Zakres} obejmuje przegląd metod i~środków segmentacji (rozdz.~\ref{sec:metody}), model (rozdz.~\ref{sec:model}), implementację z~interfejsem przeglądarkowym i~eksportem reguł zapory (rozdz.~\ref{sec:implementacja}) oraz analizę trzech domów (rozdz.~\ref{sec:scenariusze}).
+\textbf{Celem projektu} było opracowanie zasad przydziału urządzeń smart home do grup (stref) oraz wykonanie narzędzia, które dla konkretnego domu proponuje podział, rozstrzyga o~dopuszczalnych połączeniach i~pokazuje, co ten podział daje. \textbf{Zakres} pracy obejmuje przegląd metod i~środków segmentacji (rozdz.~\ref{sec:metody}), opis modelu (rozdz.~\ref{sec:model}), implementację z~interfejsem w~przeglądarce i~eksportem reguł zapory (rozdz.~\ref{sec:implementacja}) oraz analizę trzech przykładowych domów (rozdz.~\ref{sec:scenariusze}).
 
 % ===============================================================
 \section{Metody i środki segmentacji sieci domowej}
@@ -134,7 +134,7 @@ Konfiguracja VLAN-ów nie jest tu główną trudnością. Trudniej zdecydować, 
 
 \subsection{Środki techniczne}
 
-Tabela \ref{tab:srodki} zestawia środki, z~których może skorzystać użytkownik domowy. Wszystkie działają w~sieci lokalnej -- na routerze, punkcie dostępowym albo hubie.
+W~tabeli \ref{tab:srodki} zebrano środki, po które może sięgnąć użytkownik domowy. Wszystkie wdraża się w~sieci lokalnej: na routerze, w~punkcie dostępowym albo w~hubie.
 
 \begin{table}[!htbp]
 \caption{Środki segmentacji dostępne w sieci domowej}
@@ -144,34 +144,34 @@ Tabela \ref{tab:srodki} zestawia środki, z~których może skorzystać użytkown
 \hline
 Środek & Co daje & Ograniczenia \\
 \hline
-osobne sieci (VLAN, osobne SSID) z~zaporą na routerze & rozdziela ruch grup urządzeń; zapora decyduje, które połączenia między sieciami przechodzą & router musi obsługiwać VLAN-y i~reguły między nimi; wewnątrz jednej sieci ruch nie przechodzi przez zaporę \\
-sieć dla gości & gotowa druga sieć w~routerach domowych, zwykle bez dostępu do sieci głównej & jedna sieć na wszystkie urządzenia IoT \\
-izolacja klientów & urządzenia w~jednej sieci nie łączą się ze sobą & blokuje też potrzebne połączenia lokalne (np. telewizor $\rightarrow$ głośnik) \\
-lista dozwolonych połączeń (wzorzec MUD) & urządzenie łączy się tylko z~tym, czego potrzebuje; reszta jest odrzucana & trzeba znać potrzeby urządzenia \\
-internet tylko do usług producenta & mniej kanałów, którymi można sterować urządzeniem albo wyprowadzić dane & adresy usług producenta się zmieniają \\
-wąskie przejście (\emph{pinhole}) & jedno urządzenie, jeden cel, jeden port -- np. kamera $\rightarrow$ NAS & otwiera drogę każdemu, kto przejmie nadawcę \\
-bramka (hub) dla urządzeń radiowych & urządzenia Zigbee nie mają adresu IP -- z~siecią IP łączy je tylko hub & podziałem sieci nie da się ich rozdzielić; słabe urządzenie radiowe zagraża hubowi \\
+osobne sieci (VLAN, osobne SSID) z~zaporą na routerze & rozdzielają ruch poszczególnych grup urządzeń, a~zapora decyduje, które połączenia między sieciami są dozwolone & router musi obsługiwać VLAN-y i~reguły między nimi; ruch wewnątrz jednej sieci omija zaporę \\
+sieć dla gości & gotowa druga sieć wbudowana w~routery domowe, zwykle bez dostępu do sieci głównej & wszystkie urządzenia IoT trafiają do jednej sieci \\
+izolacja klientów & urządzenia w~tej samej sieci nie mogą łączyć się ze sobą & blokuje także potrzebne połączenia lokalne (np. telewizor $\rightarrow$ głośnik) \\
+lista dozwolonych połączeń (wzorzec MUD) & urządzenie łączy się tylko z~tym, czego naprawdę potrzebuje, a~pozostały ruch jest odrzucany & trzeba znać potrzeby urządzenia \\
+internet tylko do usług producenta & mniej dróg, którymi można przejąć sterowanie urządzeniem albo wyprowadzić z~niego dane & adresy usług producenta mogą się zmieniać \\
+wąskie przejście (\emph{pinhole}) & jedno urządzenie, jeden cel i~jeden port, np. kamera $\rightarrow$ NAS & otwiera drogę każdemu, kto przejmie nadawcę \\
+bramka (hub) dla urządzeń radiowych & urządzenia Zigbee nie mają adresu IP, więc z~siecią IP łączy je wyłącznie hub & podziałem sieci nie da się ich rozdzielić; słabe urządzenie radiowe zagraża hubowi \\
 \hline
 \end{tabularx}
 \end{table}
 
-Słabość huba nie jest hipotetyczna: badacze Check Point przejęli żarówkę Zigbee, a~przez nią -- wykorzystując podatność mostka w~obsłudze Zigbee (CVE-2020-6007) -- sam mostek, jedyne urządzenie obecne jednocześnie w~sieci Zigbee i~w~sieci IP \cite{checkpoint}. Z~mostka atak przechodzi do sieci IP.
+Zagrożenie ze strony słabych urządzeń radiowych nie jest czysto teoretyczne. Badacze z~Check Point przejęli żarówkę Zigbee, a~za jej pośrednictwem -- wykorzystując podatność w~obsłudze protokołu Zigbee przez mostek (CVE-2020-6007) -- również sam mostek, czyli jedyne urządzenie obecne jednocześnie w~sieci Zigbee i~w~sieci IP \cite{checkpoint}. Z~mostka napastnik może prowadzić atak dalej, już w~sieci IP.
 
 \subsection{Kryteria podziału w źródłach}
 
-\paragraph{Wymagania wobec urządzeń.} ETSI EN 303 645 V3.1.3 \cite{en303645} definiuje podstawowe wymagania dla konsumenckich urządzeń IoT jako provisions obowiązkowe (M) albo zalecane (R). Spośród obowiązkowych cztery da się sprawdzić bez laboratorium, w~dokumentacji i~na stronie producenta: brak uniwersalnych haseł domyślnych (5.1-1), opublikowana polityka zgłaszania podatności (5.2-1), mechanizm aktualizacji i~opublikowany okres wsparcia (5.3-2, 5.3-13) oraz szyfrowana komunikacja (5.5-1). Procedury sprawdzania zgodności opisuje ETSI TS 103 701 \cite{ts103701}. W~Wielkiej Brytanii od 29.04.2024 trzy z~tych wymagań -- hasła, zgłaszanie podatności i~publikacja okresu wsparcia -- są obowiązkiem prawnym producenta \cite{psti}.
+\paragraph{Wymagania wobec urządzeń.} Norma ETSI EN 303 645 V3.1.3 \cite{en303645} określa podstawowe wymagania wobec konsumenckich urządzeń IoT. Każde z~nich (\emph{provision}) jest obowiązkowe (M) albo zalecane (R). Wśród wymagań obowiązkowych są cztery, które można sprawdzić bez laboratorium, na podstawie dokumentacji i~strony producenta: brak uniwersalnych haseł domyślnych (5.1-1), opublikowana polityka zgłaszania podatności (5.2-1), mechanizm aktualizacji wraz z~opublikowanym okresem wsparcia (5.3-2, 5.3-13) oraz szyfrowanie komunikacji (5.5-1). Procedury oceny zgodności z~normą opisuje dokument ETSI TS 103 701 \cite{ts103701}. W~Wielkiej Brytanii trzy z~tych wymagań -- dotyczące haseł, zgłaszania podatności i~publikacji okresu wsparcia -- są od 29.04.2024 prawnym obowiązkiem producenta \cite{psti}.
 
-\paragraph{Izolacja.} Norma definiuje urządzenie \emph{isolable} jako takie, które można odłączyć od sieci bez utraty głównej funkcji albo umieścić w~wydzielonym środowisku z~innymi urządzeniami, ,,if and only if the integrity of devices within that environment can be ensured'' (§3.1), i~zaleca, by urządzenie bez możliwości aktualizacji było izolowalne (5.3-15A) \cite{en303645}. To podstawa dla osobnej sieci urządzeń niezaufanych i~izolacji klientów w~tej sieci.
+\paragraph{Izolacja.} Ta sama norma definiuje urządzenie izolowalne (\emph{isolable}) jako takie, które można odłączyć od sieci bez utraty jego głównej funkcji albo umieścić w~wydzielonym środowisku razem z~innymi urządzeniami, ,,if and only if the integrity of devices within that environment can be ensured'' (§3.1). Zaleca też, aby urządzenie, którego nie da się aktualizować, było izolowalne (5.3-15A) \cite{en303645}. Na tej definicji opiera się w~projekcie wydzielenie osobnej sieci dla urządzeń niezaufanych oraz izolacja klientów w~tej sieci.
 
-\paragraph{Skutek przejęcia.} Rozporządzenie (UE) 2024/2847 (CRA) \cite{cra} wymienia w~załączniku III produkty ważne. W~klasie I są m.in. asystenci głosowi inteligentnego domu (pkt 16) oraz produkty inteligentnego domu z~funkcjami bezpieczeństwa: zamki, kamery bezpieczeństwa, systemy monitorowania dzieci i~systemy alarmowe (pkt 17); w~tej samej klasie są routery (pkt 12). CRA stosuje się od 11.12.2027, a~obowiązki zgłaszania aktywnie wykorzystywanych podatności (art.~14) -- od 11.09.2026.
+\paragraph{Skutek przejęcia.} Rozporządzenie (UE) 2024/2847, czyli akt o~cyberodporności (CRA) \cite{cra}, wymienia w~załączniku III tzw. produkty ważne. Do klasy I należą m.in. asystenci głosowi inteligentnego domu (pkt 16) oraz produkty inteligentnego domu pełniące funkcje bezpieczeństwa: zamki, kamery bezpieczeństwa, systemy monitorowania dzieci i~systemy alarmowe (pkt 17). W~tej samej klasie znalazły się również routery (pkt 12). CRA będzie stosowany od 11.12.2027, ale obowiązek zgłaszania aktywnie wykorzystywanych podatności (art.~14) obowiązuje już od 11.09.2026.
 
-\paragraph{Polityka połączeń.} RFC 8520 (MUD) opisuje politykę urządzenia jako listę dozwolonych połączeń zakończoną zakazem wszystkiego innego (§1.7), z~klasami celów, takimi jak usługi producenta czy kontroler lokalny, i~z~kierunkiem inicjowania połączenia (§4.6--4.8) \cite{rfc8520}. NIST SP 1800-15B ogranicza w~ten sposób ruch do internetu i~między urządzeniami w~sieci lokalnej (§4.1.1) oraz opisuje przejęte urządzenie IoT, które atakuje inne urządzenia w~sieci lokalnej (§3.4.1) \cite{nist180015}. RFC 8520 zastrzega przy tym, że MUD nie zastąpi łatania podatności przez producentów (§1.1), a~architektura NIST SP 1800-15 obejmuje obok MUD aktualizacje oprogramowania urządzeń (§4).
+\paragraph{Polityka połączeń.} Specyfikacja MUD (RFC 8520) opisuje politykę urządzenia jako listę dozwolonych połączeń, poza którymi wszystko inne jest zabronione (§1.7). Cele połączeń są w~niej pogrupowane w~klasy, np. usługi producenta czy kontroler lokalny, a~dla każdego połączenia określa się, która strona może je nawiązać (§4.6--4.8) \cite{rfc8520}. Publikacja NIST SP 1800-15B stosuje to podejście do ograniczania ruchu zarówno do internetu, jak i~między urządzeniami w~sieci lokalnej (§4.1.1), i~omawia scenariusz, w~którym przejęte urządzenie IoT atakuje inne urządzenia w~tej samej sieci (§3.4.1) \cite{nist180015}. Oba dokumenty podkreślają jednak, że samo ograniczanie ruchu nie wystarcza: RFC 8520 zastrzega, że MUD nie zastąpi łatania podatności przez producentów (§1.1), a~architektura NIST SP 1800-15 obejmuje obok MUD także aktualizacje oprogramowania urządzeń (§4).
 
-\paragraph{Bramki i domeny zaufania.} ITU-T Y.2060 opisuje bramkę jako element, który obsługuje urządzenia w~różnych technologiach, m.in. ZigBee, i~tłumaczy protokoły między warstwą urządzeń a~siecią (§8.4) \cite{y2060}. Model IoT-A ARM wprowadza domeny zaufania (§7.7.1) i~zasadę, że polityki bezpieczeństwa nie może obejść żaden komponent (§7.5.2) \cite{iota}. NSA zaleca segmentację domowej sieci bezprzewodowej \cite{nsa}.
+\paragraph{Bramki i domeny zaufania.} Zalecenie ITU-T Y.2060 opisuje bramkę jako element, który obsługuje urządzenia działające w~różnych technologiach, m.in. ZigBee, i~tłumaczy protokoły między warstwą urządzeń a~siecią (§8.4) \cite{y2060}. Model referencyjny IoT-A (ARM) wprowadza pojęcie domen zaufania (§7.7.1) oraz zasadę, że żaden komponent nie może obejść polityki bezpieczeństwa (§7.5.2) \cite{iota}. Segmentację domowej sieci bezprzewodowej zaleca również NSA \cite{nsa}.
 
 \subsection{Wnioski dla projektu}
 
-Źródła dają kryteria (minimum bezpieczeństwa, klasy produktów krytycznych), wzorzec polityki (lista dozwolonych połączeń, kierunek inicjowania) i~środki (sieci, izolacja, bramka). Nie mówią jednak, jak przydzielić konkretne urządzenia w~konkretnym domu ani kiedy wyjątek w~zaporze jest bezpieczny. Tę lukę wypełnia model z~rozdziału \ref{sec:model}.
+Ze źródeł można zaczerpnąć kryteria podziału (minimum bezpieczeństwa, klasy produktów krytycznych), wzorzec polityki (lista dozwolonych połączeń z~określonym kierunkiem) oraz środki techniczne (osobne sieci, izolacja klientów, bramka). Żadne z~nich nie mówi jednak, jak rozdzielić konkretne urządzenia w~konkretnym domu ani kiedy wyjątek w~zaporze można uznać za bezpieczny. Tę lukę wypełnia model opisany w~rozdziale \ref{sec:model}.
 
 % ===============================================================
 \section{Model}
@@ -179,12 +179,12 @@ Słabość huba nie jest hipotetyczna: badacze Check Point przejęli żarówkę 
 
 \subsection{Założenia}
 
-Model zakłada, że napastnik przejmuje jedno urządzenie IoT -- przez podatność, hasło domyślne albo konto w~chmurze producenta -- i~z~niego próbuje dalej \emph{w~sieci lokalnej}. Podział sieci ma dwa cele, które są ze sobą w~konflikcie:
+Punktem wyjścia jest sytuacja, w~której napastnik przejął jedno urządzenie IoT -- wykorzystując podatność, hasło domyślne albo konto w~chmurze producenta -- i~próbuje z~niego dostać się dalej \emph{w~sieci lokalnej}. Podział sieci ma przy tym dwa cele, które częściowo się wykluczają:
 \begin{enumerate}
-  \item odciąć urządzenia słabe od sieci domowników i~od urządzeń krytycznych,
-  \item zachować funkcje, których domownicy używają (np. zapis nagrań z~kamery na NAS).
+  \item odciąć słabe urządzenia od sieci domowników i~od urządzeń krytycznych,
+  \item zachować funkcje, z~których domownicy korzystają na co dzień (np. zapisywanie nagrań z~kamery na NAS).
 \end{enumerate}
-Dlatego wynik zawsze pokazuje oba: co podział chroni i~co blokuje. Przebieg obliczeń przedstawiono na rys.~\ref{fig:przebieg}.
+Dlatego wynik zawsze pokazuje obie strony: przed czym podział chroni i~co przy okazji blokuje. Kolejne etapy obliczeń przedstawiono na rys.~\ref{fig:przebieg}.
 
 \begin{figure}[!htbp]
 \centering
@@ -206,7 +206,7 @@ Dlatego wynik zawsze pokazuje oba: co podział chroni i~co blokuje. Przebieg obl
 
 \subsection{Trzy pytania o urządzenie}
 
-\paragraph{Czy spełnia minimum bezpieczeństwa?} Model zadaje cztery pytania z~tabeli \ref{tab:minimum}. Odpowiedź brzmi \emph{tak}, \emph{nie} albo \emph{nie wiadomo}; \textbf{,,nie wiadomo'' liczy się jak ,,nie''}, bo zaufanie trzeba potwierdzić -- deklaracją producenta, polityką na stronie, datą końca wsparcia. Urządzenie jest zaufane, gdy spełnia wszystkie cztery wymagania. Wybór tych czterech wymagań jako progu zaufania i~ocena zero-jedynkowa (bez wag i~punktów) to \zal: norma podaje listę wymagań, ale nie próg zaufania.
+\paragraph{Czy spełnia minimum bezpieczeństwa?} To pytanie rozpada się na cztery szczegółowe, zebrane w~tabeli \ref{tab:minimum}. Na każde można odpowiedzieć \emph{tak}, \emph{nie} albo \emph{nie wiadomo}, przy czym \textbf{,,nie wiadomo'' traktuje się tak samo jak ,,nie''}. Zaufanie trzeba bowiem potwierdzić, np. deklaracją producenta, polityką opublikowaną na jego stronie albo datą końca wsparcia. Urządzenie uznaje się za zaufane dopiero wtedy, gdy spełnia wszystkie cztery wymagania. Przyjęcie właśnie tych wymagań za próg zaufania i~ocena zero-jedynkowa, bez wag i~punktów, to \zal: norma podaje listę wymagań, ale nie wskazuje progu zaufania.
 
 \begin{table}[!htbp]
 \caption{Minimum bezpieczeństwa -- wymagania obowiązkowe ETSI EN 303 645 V3.1.3 (status z tab.~B.1 normy)}
@@ -224,9 +224,9 @@ szyfrowanie & 5.5-1 (M) & komunikacja z~użyciem dobrych praktyk kryptograficzny
 \end{tabularx}
 \end{table}
 
-Hub jest zaufany tylko wtedy, gdy minimum spełniają on i~\emph{wszystkie} jego urządzenia Zigbee. Przejęte urządzenie Zigbee może zaatakować hub przez radio \cite{checkpoint}, więc decyduje najsłabsze ogniwo.
+Hub jest zaufany tylko wtedy, gdy minimum spełnia zarówno on sam, jak i~\emph{wszystkie} podłączone do niego urządzenia Zigbee. Przejęte urządzenie Zigbee może zaatakować hub drogą radiową \cite{checkpoint}, więc o~ocenie decyduje najsłabsze ogniwo.
 
-\paragraph{Czy jest krytyczne?} Krytyczne jest urządzenie, którego przejęcie otwiera drzwi albo daje obraz lub dźwięk z~domu. Lista typów pochodzi z~załącznika III CRA (tabela \ref{tab:krytyczne}). Typ daje wartość domyślną, którą można zmienić dla konkretnego urządzenia. Hub sterujący urządzeniem krytycznym, np. zamkiem Zigbee, też jest krytyczny. CRA klasyfikuje produkty według ryzyka na potrzeby oceny zgodności, a~nie segmentacji; użycie tej listy jako przybliżenia skutku przejęcia to \zal.
+\paragraph{Czy jest krytyczne?} Za krytyczne uznaje się urządzenie, którego przejęcie pozwala otworzyć drzwi albo zobaczyć lub usłyszeć, co dzieje się w~domu. Listę takich typów urządzeń zaczerpnięto z~załącznika III CRA (tabela \ref{tab:krytyczne}). Typ wyznacza jedynie wartość domyślną, którą dla konkretnego urządzenia można zmienić. Krytyczny jest także hub, który steruje urządzeniem krytycznym, np. zamkiem Zigbee. CRA klasyfikuje produkty według ryzyka na potrzeby oceny zgodności, a~nie segmentacji sieci, dlatego potraktowanie tej listy jako przybliżenia skutków przejęcia to \zal.
 
 \begin{table}[!htbp]
 \caption{Typy krytyczne i skutek przejęcia}
@@ -245,11 +245,11 @@ głośnik z~asystentem & pkt 16 -- asystenci głosowi & mikrofon w~pomieszczeniu
 \end{tabularx}
 \end{table}
 
-\paragraph{Czego potrzebuje?} Trzy potrzeby: internet (brak, tylko usługi producenta, dowolny), sterowanie z~sieci domowników (aplikacja w~sieci lokalnej, przesyłanie obrazu) i~połączenia lokalne -- do którego urządzenia, po co i~na jakim porcie, np. kamera $\rightarrow$ NAS, ,,zapis nagrań'', tcp/445. Wartości domyślne pochodzą z~typu urządzenia. Urządzenia Zigbee nie mają własnych połączeń IP.
+\paragraph{Czego potrzebuje?} Model rozróżnia trzy rodzaje potrzeb. Pierwszą jest dostęp do internetu: żaden, tylko do usług producenta albo dowolny. Drugą -- sterowanie z~sieci domowników, np. przez aplikację w~sieci lokalnej albo przesyłanie obrazu. Trzecią są połączenia lokalne, dla których podaje się urządzenie docelowe, cel połączenia i~port, np. kamera $\rightarrow$ NAS, ,,zapis nagrań'', tcp/445. Wartości domyślne wynikają z~typu urządzenia. Urządzenia Zigbee nie nawiązują własnych połączeń IP.
 
 \subsection{Strefy i reguły przydziału}
 
-Model ma cztery strefy (tabela \ref{tab:strefy}). Poziom ochrony wyznacza kierunek połączeń: opisane połączenie z~sieci o~wyższym poziomie do niższej jest dozwolone, w~odwrotną stronę -- co najwyżej jako wąskie przejście. Połączeń nieopisanych zapora nie przepuszcza.
+Model wyróżnia cztery strefy, uporządkowane według poziomu ochrony (tabela \ref{tab:strefy}). Poziom ten wyznacza kierunek, w~którym mogą biec połączenia: opisane połączenie z~sieci lepiej chronionej do słabiej chronionej jest dozwolone, a~w~przeciwną stronę -- co najwyżej jako wąskie przejście. Nieopisanych połączeń zapora nie przepuszcza.
 
 \begin{table}[!htbp]
 \caption{Strefy}
@@ -267,7 +267,7 @@ Niezaufane & 0 & urządzenia bez minimum bezpieczeństwa \\
 \end{tabularx}
 \end{table}
 
-Strefę wyznacza pierwsza pasująca reguła z~tabeli \ref{tab:reguly}.
+O~tym, do której strefy trafia urządzenie, decyduje pierwsza pasująca reguła z~tabeli \ref{tab:reguly}.
 
 \begin{table}[!htbp]
 \caption{Reguły przydziału -- decyduje pierwsza pasująca}
@@ -286,15 +286,15 @@ Nr & Warunek & Strefa & Uzasadnienie (przykład z interfejsu) \\
 \end{tabularx}
 \end{table}
 
-Kolejność reguł ma znaczenie:
+Kolejność reguł nie jest przypadkowa:
 \begin{itemize}
-  \item \textbf{reguła 2 przed 3} -- urządzenie Zigbee nie ma adresu IP, więc nie da się go umieścić w~innej sieci niż hub. Jego słabość przenosi się na hub, a~reguła 3 działa już na hubie;
-  \item \textbf{reguła 3 przed 4} -- niezaufana kamera w~strefie Krytyczne byłaby furtką do zaufanego zamka. Strefa Niezaufane chroni przed nią resztę domu, ale nie chroni jej samej, dlatego takie urządzenie dostaje zalecenie wymiany (p.~\ref{sec:zalecenia}).
+  \item \textbf{reguła 2 przed 3} -- urządzenie Zigbee nie ma adresu IP, więc nie można go umieścić w~innej sieci niż jego hub. Słabość takiego urządzenia przechodzi na hub i~to do huba stosuje się regułę 3;
+  \item \textbf{reguła 3 przed 4} -- niezaufana kamera umieszczona w~strefie Krytyczne stałaby się furtką do zaufanego zamka. W~strefie Niezaufane reszta domu jest przed nią chroniona, ale sama kamera już nie, dlatego narzędzie zaleca wymianę takiego urządzenia (p.~\ref{sec:zalecenia}).
 \end{itemize}
 
 \subsection{Sieci routera i izolacja klientów}
 
-Strefy trafiają do sieci routera według liczby sieci IoT, którą router obsługuje (tabela \ref{tab:uklady}). Przy mniejszej liczbie sieci najpierw łączą się strefy sobie najbliższe -- Krytyczne i~IoT, obie zaufane. Sieć domowników zostaje osobno najdłużej, bo jej oddzielenie daje najwięcej. Wariant z~jedną siecią IoT odpowiada sieci dla gości z~routera operatora. Poziom ochrony sieci łączonej to najniższy poziom jej stref.
+To, jak strefy rozkładają się na sieci routera, zależy od liczby sieci IoT, które router potrafi obsłużyć (tabela \ref{tab:uklady}). Gdy sieci jest mniej niż stref, w~pierwszej kolejności łączy się strefy sobie najbliższe, czyli Krytyczne i~IoT -- obie zawierają urządzenia zaufane. Sieć domowników pozostaje oddzielna najdłużej, bo jej wydzielenie daje najwięcej. Wariant z~jedną siecią IoT odpowiada sieci dla gości w~routerze operatora. Sieć obejmująca kilka stref ma poziom ochrony najsłabiej chronionej z~nich.
 
 \begin{table}[!htbp]
 \caption{Strefy w sieciach routera}
@@ -312,19 +312,19 @@ Sieci IoT & Sieci (VLAN 10, 20, 30, 40) & Połączone strefy \\
 \end{tabularx}
 \end{table}
 
-\textbf{Izolacja klientów} działa -- jeśli router ją obsługuje -- w~każdej sieci IoT, w~której jest urządzenie niezaufane z~adresem IP. To bezpośrednie zastosowanie definicji \emph{isolable}: urządzenia mogą dzielić środowisko tylko wtedy, gdy da się zapewnić ich integralność, a~o~urządzeniach niezaufanych tego nie wiadomo. Ceną izolacji są utracone połączenia wewnątrz tej sieci.
+Jeśli router obsługuje \textbf{izolację klientów}, włącza się ją w~każdej sieci IoT, w~której znajduje się choć jedno niezaufane urządzenie z~adresem IP. Jest to bezpośrednie zastosowanie definicji urządzenia izolowalnego: urządzenia mogą dzielić środowisko tylko wtedy, gdy da się zapewnić ich integralność, a~w~przypadku urządzeń niezaufanych takiej pewności nie ma. Ceną izolacji jest utrata połączeń wewnątrz tej sieci.
 
 \subsection{Połączenia}
 
-Każde połączenie ma jeden z~trzech wyników: \textbf{dozwolone}, \textbf{przejście} albo \textbf{zablokowane} -- wtedy funkcja przestaje działać. Połączenie lokalne (urządzenie IoT $\rightarrow$ inne urządzenie w~domu) rozstrzyga pierwsza pasująca reguła:
+Każde połączenie kończy się jednym z~trzech rozstrzygnięć: jest \textbf{dozwolone}, wymaga \textbf{przejścia} albo zostaje \textbf{zablokowane} -- a~wtedy funkcja, która z~niego korzysta, przestaje działać. O~połączeniu lokalnym (z~urządzenia IoT do innego urządzenia w~domu) decyduje pierwsza pasująca reguła:
 \begin{enumerate}
-  \item ta sama sieć -- dozwolone; zablokowane, gdy działa w~niej izolacja klientów,
-  \item do sieci o~niższym poziomie ochrony -- dozwolone,
-  \item od urządzenia niezaufanego do sieci o~wyższym poziomie -- zablokowane,
-  \item w~sieci nadawcy są urządzenia niezaufane bez izolacji klientów -- zablokowane: przejście otworzyłoby drogę także im, bo mogą przejąć nadawcę albo podszyć się pod jego adres,
-  \item w~pozostałych przypadkach -- przejście: tylko ta para urządzeń i~ten port.
+  \item oba urządzenia są w~tej samej sieci -- połączenie jest dozwolone, chyba że w~sieci działa izolacja klientów; wtedy jest zablokowane,
+  \item połączenie prowadzi do sieci o~niższym poziomie ochrony -- jest dozwolone,
+  \item niezaufane urządzenie łączy się z~siecią o~wyższym poziomie ochrony -- połączenie jest zablokowane,
+  \item w~sieci nadawcy są niezaufane urządzenia, a~izolacja klientów nie działa -- połączenie jest zablokowane, bo przejście otworzyłoby drogę również im: mogłyby przejąć nadawcę albo podszyć się pod jego adres,
+  \item w~pozostałych przypadkach zapora otwiera przejście tylko dla tej konkretnej pary urządzeń, na ustalonym porcie.
 \end{enumerate}
-Reguła 4 przenosi na przejścia zasadę z~IoT-A, że polityki nie może obejść żaden komponent \cite{iota}. Internet urządzenie dostaje według potrzeby -- tylko adresy usług producenta albo dowolny ruch (wzorzec MUD \cite{rfc8520}); urządzenie bez takiej potrzeby nie dostaje go wcale. Sterowanie z~sieci domowników jest dozwolone, bo połączenie inicjuje sieć bardziej chroniona, a~zapora z~kontrolą stanu przepuszcza z~powrotem tylko odpowiedzi. Wszystko inne zapora odrzuca. Kierunki połączeń między sieciami pokazuje rys.~\ref{fig:kierunki}.
+Reguła 4 przenosi na przejścia zasadę z~modelu IoT-A, zgodnie z~którą żaden komponent nie może obejść polityki bezpieczeństwa \cite{iota}. Dostęp do internetu urządzenie otrzymuje zgodnie ze swoją potrzebą: tylko do adresów usług producenta albo bez ograniczeń (wzorzec MUD \cite{rfc8520}). Urządzenie, które internetu nie potrzebuje, nie dostaje go wcale. Sterowanie z~sieci domowników jest dozwolone, ponieważ połączenie nawiązuje wtedy sieć lepiej chroniona, a~zapora śledząca stan połączeń przepuszcza w~drugą stronę wyłącznie odpowiedzi. Cały pozostały ruch jest odrzucany. Kierunki połączeń lokalnych między sieciami przedstawiono na rys.~\ref{fig:kierunki}.
 
 \begin{figure}[!htbp]
 \centering
@@ -352,52 +352,52 @@ Reguła 4 przenosi na przejścia zasadę z~IoT-A, że polityki nie może obejś�
 \subsection{Miary}
 \label{sec:miary}
 
-\textbf{Zasięg} urządzenia to urządzenia z~adresem IP, z~którymi może ono samo nawiązać połączenie: wszystkie w~tej samej sieci (chyba że działa izolacja klientów) oraz cele połączeń dozwolonych i~przejść. Urządzenie Zigbee sięga tylko do swojego huba. Założenie, że wewnątrz sieci bez izolacji każde urządzenie może połączyć się z~każdym, jest pesymistyczne (\zal; por. NIST SP 1800-15B §3.4.1 \cite{nist180015}) -- router nie filtruje ruchu w~obrębie jednego VLAN-u.
+\textbf{Zasięg} urządzenia tworzą urządzenia z~adresem IP, z~którymi może ono samodzielnie nawiązać połączenie: wszystkie w~tej samej sieci (o~ile nie działa izolacja klientów) oraz cele połączeń dozwolonych i~przejść. Zasięg urządzenia Zigbee ogranicza się do jego huba. Przyjęto pesymistycznie, że w~sieci bez izolacji każde urządzenie może połączyć się z~każdym, ponieważ router nie filtruje ruchu w~obrębie jednego VLAN-u (\zal; por. NIST SP 1800-15B §3.4.1 \cite{nist180015}).
 
-Efekt podziału opisują trzy miary liczone dla urządzeń IoT z~adresem IP, w~tym hubów:
+Podział oceniają trzy miary dla urządzeń IoT z~adresem IP (w~tym hubów):
 \begin{enumerate}
   \item \textbf{dostęp do urządzeń krytycznych} -- ile urządzeń ma w~zasięgu \emph{inne} urządzenie krytyczne,
-  \item \textbf{dostęp do sieci domowników} -- ile urządzeń ma w~zasięgu urządzenie domowników,
-  \item \textbf{utracone funkcje} -- ile połączeń lokalnych jest zablokowanych.
+  \item \textbf{dostęp do sieci domowników} -- ile urządzeń sięga sieci domowników,
+  \item \textbf{utracone funkcje} -- ile połączeń lokalnych zostało zablokowanych.
 \end{enumerate}
-Przy dwóch pierwszych miarach osobno podaje się, ile z~tych urządzeń jest niezaufanych, a~obie porównuje się z~siecią płaską tego samego domu. Miary liczą urządzenia, a~nie prawdopodobieństwo ataku -- dzięki temu każdą liczbę można sprawdzić, wskazując konkretne urządzenia.
+Przy dwóch pierwszych miarach podaje się dodatkowo, ile spośród tych urządzeń jest niezaufanych, i~porównuje wynik z~siecią płaską tego samego domu. Miary liczą urządzenia, a~nie prawdopodobieństwo ataku, dzięki czemu każdą liczbę da się sprawdzić, wskazując konkretne urządzenia.
 
-Z~reguł wynikają własności, które testy sprawdzają dla wszystkich domów i~wszystkich ustawień routera:
+Z~reguł wynikają ogólne własności, które testy sprawdzają dla wszystkich domów i~wszystkich ustawień routera:
 \begin{itemize}
-  \item podział nigdy nie zwiększa dostępu względem sieci płaskiej,
-  \item przy co najmniej jednej sieci IoT żadne urządzenie niezaufane nie sięga sieci domowników,
-  \item przy izolacji klientów żadne urządzenie niezaufane nie sięga urządzenia krytycznego,
-  \item przejście nigdy nie wychodzi z~urządzenia, do którego sięga urządzenie niezaufane.
+  \item podział nigdy nie zwiększa dostępu w~porównaniu z~siecią płaską,
+  \item po podziale sieci żadne niezaufane urządzenie nie sięga sieci domowników,
+  \item z~izolacją klientów niezaufane urządzenia nie sięgają urządzeń krytycznych,
+  \item przejście nigdy nie zaczyna się w~urządzeniu, do którego sięga urządzenie niezaufane.
 \end{itemize}
 
 \subsection{Zalecenia}
 \label{sec:zalecenia}
 
-Zalecenia wynikają z~wyniku, a~nie z~osobnej bazy wiedzy:
+Zalecenia nie pochodzą z~osobnej bazy wiedzy, lecz wprost z~wyniku:
 \begin{itemize}
-  \item \textbf{urządzenie krytyczne bez minimum} -- do wymiany albo sprawdzenia u~producenta, bo podział nie chroni go samego,
-  \item \textbf{najsłabsze ogniwo huba} -- które urządzenie Zigbee przenosi hub do strefy Niezaufane i~dokąd trafiłby hub po jego wymianie (model jest liczony ponownie z~poprawionym urządzeniem),
-  \item \textbf{utracona funkcja} -- co ją przywróci: spełnienie minimum przez nadawcę, osobna sieć dla urządzeń niezaufanych albo izolacja klientów,
-  \item \textbf{inne ustawienie routera} -- izolacja klientów albo trzy sieci IoT, jeśli dają lepszy wynik. Spadek dostępu urządzeń niezaufanych wystarcza; przy równym żadna miara nie może być gorsza, a~jedna musi być lepsza,
-  \item \textbf{urządzenia niezaufane tylko z~braku informacji} -- brakujące odpowiedzi podaje producent.
+  \item \textbf{urządzenie krytyczne bez minimum} -- należy je wymienić albo sprawdzić u~producenta, bo podział nie chroni samego urządzenia,
+  \item \textbf{najsłabsze ogniwo huba} -- które urządzenie Zigbee przenosi hub do strefy Niezaufane i~gdzie hub trafiłby po jego wymianie (model jest wtedy przeliczany od nowa),
+  \item \textbf{utracona funkcja} -- co pozwoli ją przywrócić: spełnienie minimum przez nadawcę, osobna sieć dla urządzeń niezaufanych albo izolacja klientów,
+  \item \textbf{inne ustawienie routera} -- izolacja klientów albo trzy sieci IoT, jeśli dają lepszy wynik. Wystarczy mniejszy dostęp urządzeń niezaufanych; gdy jest taki sam, żadna miara nie może się pogorszyć, a~co najmniej jedna musi się poprawić,
+  \item \textbf{urządzenia niezaufane wyłącznie z~braku informacji} -- brakujących odpowiedzi powinien udzielić producent.
 \end{itemize}
 
 % ===============================================================
 \section{Implementacja}
 \label{sec:implementacja}
 
-Narzędzie napisano w~TypeScript, bez serwera. Silnik jest czystym modułem bez zależności od interfejsu: dane domu i~ustawienia routera wchodzą, plan wychodzi. Interfejs (React 19, Vite) jest budowany do jednego pliku \kod{app/index.html}, który otwiera się w~przeglądarce bez instalacji -- wystarczy go skopiować razem ze sprawozdaniem. Poprzednia wersja projektu (Python, API HTTP i~osobny frontend) wymagała uruchomienia serwera; przy logice, która mieści się w~kilkuset wierszach, był to zbędny koszt.
+Narzędzie napisano w~języku TypeScript i~działa w~całości w~przeglądarce, bez serwera. Jego rdzeniem jest silnik niezależny od interfejsu, który z~opisu domu i~ustawień routera wyznacza plan podziału. Interfejs (React 19, Vite) jest budowany do jednego pliku \kod{app/index.html}, który otwiera się w~przeglądarce bez instalacji, więc wystarczy dołączyć go do sprawozdania. Poprzednia wersja (Python, API HTTP i~osobny frontend) wymagała uruchomienia serwera, co przy logice mieszczącej się w~kilkuset wierszach było niepotrzebnym utrudnieniem.
 
-Struktura repozytorium:
+Repozytorium ma następującą strukturę:
 \begin{itemize}
-  \item \kod{src/engine/} -- silnik: wymagania minimum (\kod{requirements.ts}), katalog typów urządzeń (\kod{catalog.ts}), strefy, reguły i~układy sieci (\kod{zones.ts}), przydział, połączenia i~zasięg (\kod{analyse.ts}), miary i~zalecenia (\kod{plan.ts}), eksport do nftables i~Markdown (\kod{export.ts}),
-  \item \kod{src/data/homes.ts} -- trzy domy z~rozdziału \ref{sec:scenariusze},
-  \item \kod{src/ui/} -- interfejs; nie liczy niczego sam, tylko wywołuje silnik,
-  \item \kod{tests/engine.test.ts} -- 47 testów (Vitest): reguły, połączenia, własności z~p.~\ref{sec:miary} dla trzech domów i~ośmiu ustawień routera, liczby scenariuszy, eksport, komunikaty błędów,
-  \item \kod{scripts/report.ts} -- raport w~wierszu poleceń.
+  \item \kod{src/engine/} -- silnik: wymagania minimum (\kod{requirements.ts}), katalog typów urządzeń (\kod{catalog.ts}), strefy, reguły i~układy sieci (\kod{zones.ts}), przydział, połączenia i~zasięg (\kod{analyse.ts}), miary i~zalecenia (\kod{plan.ts}) oraz eksport do formatów nftables i~Markdown (\kod{export.ts}),
+  \item \kod{src/data/homes.ts} -- opisy trzech domów analizowanych w~rozdziale \ref{sec:scenariusze},
+  \item \kod{src/ui/} -- interfejs, który sam niczego nie oblicza, tylko wywołuje silnik,
+  \item \kod{tests/engine.test.ts} -- 47 testów (Vitest) obejmujących reguły, połączenia, własności z~p.~\ref{sec:miary} dla trzech domów i~ośmiu ustawień routera, liczby ze scenariuszy, eksport i~komunikaty błędów,
+  \item \kod{scripts/report.ts} -- raport generowany w~wierszu poleceń.
 \end{itemize}
 
-Listing \ref{lst:place} pokazuje rdzeń reguł przydziału. Każda gałąź zwraca strefę, numer reguły i~zdanie uzasadnienia, które trafia do interfejsu i~do raportu.
+Listing \ref{lst:place} przedstawia rdzeń reguł przydziału. Każda gałąź zwraca strefę, numer reguły i~jednozdaniowe uzasadnienie, które trafia do interfejsu i~do raportu.
 
 \begin{lstlisting}[upquote=true,breakatwhitespace=true,caption={Reguły 1 i 3--5 (fragment, skrócony, src/engine/analyse.ts)},label={lst:place}]
 function place(d: Draft, a: Assessment): Placement {
@@ -413,26 +413,26 @@ function place(d: Draft, a: Assessment): Placement {
 // reguła 2: urządzenie Zigbee dostaje strefę swojego huba
 \end{lstlisting}
 
-Interfejs (rys.~\ref{fig:interfejs}) ma jeden ekran. U~góry są wybór domu, liczba sieci IoT routera i~izolacja klientów, pod nimi trzy miary w~postaci ,,sieć płaska $\rightarrow$ plan''. Niżej każda sieć jest kolumną z~urządzeniami pogrupowanymi według stref; pod nazwą urządzenia widać powód przydziału albo brakujące wymagania. Kliknięcie urządzenia oznacza urządzenia w~jego zasięgu i~otwiera panel z~regułą, uzasadnieniem, odpowiedziami o~minimum (można je zmieniać), połączeniami i~zasięgiem po przejęciu. Pod planem są zalecenia, tabela połączeń między urządzeniami i~konfiguracja routera do pobrania (nftables, Markdown).
+Interfejs (rys.~\ref{fig:interfejs}) mieści się na jednym ekranie. U~góry użytkownik wybiera dom i~liczbę sieci IoT routera oraz włącza lub wyłącza izolację klientów, a~pod spodem widzi trzy miary w~postaci ,,sieć płaska $\rightarrow$ plan''. Niżej każda sieć jest kolumną z~urządzeniami pogrupowanymi według stref, a~pod nazwą urządzenia podany jest powód przydziału albo brakujące wymagania. Kliknięcie urządzenia zaznacza urządzenia w~jego zasięgu i~otwiera panel z~regułą, uzasadnieniem, odpowiedziami dotyczącymi minimum (można je zmieniać), połączeniami oraz zasięgiem w~razie przejęcia. Pod planem znajdują się zalecenia, tabela połączeń między urządzeniami i~konfiguracja routera do pobrania (nftables, Markdown).
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/interfejs.png}
-\caption{Interfejs: dom rodzinny przy trzech sieciach IoT, wybrana ,,Kamera w ogrodzie''. Kropki oznaczają urządzenia w jej zasięgu: pozostałe urządzenia krytyczne we wspólnej sieci i NAS przez przejście}
+\caption{Interfejs narzędzia: dom rodzinny przy trzech sieciach IoT z~wybraną ,,Kamerą w ogrodzie''. Kropkami oznaczono urządzenia w jej zasięgu: pozostałe urządzenia krytyczne ze wspólnej sieci oraz NAS, do którego prowadzi przejście}
 \label{fig:interfejs}
 \end{figure}
 
-Ten sam plan wypisuje polecenie:
+Ten sam plan można uzyskać w~wierszu poleceń:
 \begin{center}
 \kod{npm run report -{}- dom\_rodzinny [-{}-networks 0-3] [-{}-no-isolation] [-{}-format md|nft]}
 \end{center}
-Format \kod{nft} daje szkic reguł zapory nftables: łańcuch \kod{forward} z~polityką \kod{drop}, zbiory adresów urządzeń, przejścia z~portem, internet według potrzeb i~listę zablokowanych połączeń (załącznik B). Adresy urządzeń i~usług producentów trzeba uzupełnić. Wszystkie liczby w~rozdziale \ref{sec:scenariusze} pochodzą z~silnika, a~testy sprawdzają je przy każdej zmianie.
+W~formacie \kod{nft} narzędzie generuje szkic reguł zapory nftables (załącznik B): łańcuch \kod{forward} z~polityką \kod{drop}, zbiory adresów urządzeń, przejścia z~portem, dostęp do internetu według potrzeb oraz listę zablokowanych połączeń. Adresy urządzeń i~usług producentów trzeba uzupełnić. Wszystkie liczby w~rozdziale \ref{sec:scenariusze} pochodzą z~silnika, a~testy sprawdzają je po każdej zmianie.
 
 % ===============================================================
 \section{Studium przypadków}
 \label{sec:scenariusze}
 
-Każdy z~trzech domów pokazuje inny problem (tabela \ref{tab:domy}). Odpowiedzi o~minimum opisują konkretne egzemplarze w~tych domach, a~nie całe klasy urządzeń.
+Każdy z~trzech analizowanych domów ilustruje inny problem (tabela \ref{tab:domy}). Odpowiedzi dotyczące minimum bezpieczeństwa opisują konkretne egzemplarze urządzeń w~tych domach, a~nie całe klasy produktów.
 
 \begin{table}[!htbp]
 \caption{Domy i ich problemy}
@@ -442,8 +442,8 @@ Każdy z~trzech domów pokazuje inny problem (tabela \ref{tab:domy}). Odpowiedzi
 \hline
 Dom & Urządzenia & Router & Problem \\
 \hline
-dom rodzinny & 21 & 3 sieci IoT, izolacja & kamery zapisują na NAS, telewizor po końcu wsparcia odtwarza z~NAS, tania niania bez marki \\
-kawalerka & 9 & 1 sieć IoT, izolacja & router operatora z~jedną siecią jak dla gości \\
+dom rodzinny & 21 & 3 sieci IoT, izolacja & kamery zapisują nagrania na NAS, telewizor po zakończeniu wsparcia odtwarza filmy z~NAS, tania niania bez marki \\
+kawalerka & 9 & 1 sieć IoT, izolacja & router operatora z~jedną dodatkową siecią, podobną do sieci dla gości \\
 mieszkanie z~siecią Zigbee & 16 & 2 sieci IoT, izolacja & jeden stary czujnik Zigbee bez aktualizacji w~sieci huba, który steruje zamkiem drzwi \\
 \hline
 \end{tabularx}
@@ -453,9 +453,9 @@ mieszkanie z~siecią Zigbee & 16 & 2 sieci IoT, izolacja & jeden stary czujnik Z
 \subsection{Dom rodzinny}
 \label{sec:dom}
 
-\paragraph{Konfiguracja.} Domownicy mają laptop, telefon i~NAS. Dwie kamery zapisują nagrania na NAS (tcp/445), kamera przy wejściu nie potrzebuje internetu. Telewizor spełnia minimum poza aktualizacjami -- skończył się jego okres wsparcia -- i~odtwarza filmy z~NAS. Niania elektroniczna to tani model bez marki: ma hasło domyślne, nie ma polityki zgłaszania podatności ani aktualizacji, a~o~szyfrowaniu nic nie wiadomo. Trzy tanie żarówki Wi-Fi mają unikalne hasła i~szyfrowanie, ale ani polityki zgłaszania podatności, ani aktualizacji. Głośnik w~salonie odtwarza wspólnie z~głośnikiem w~kuchni. Hub Zigbee steruje trzema czujnikami i~dwiema lampami; wszystkie spełniają minimum.
+\paragraph{Konfiguracja.} Domownicy korzystają z~laptopa, telefonu i~serwera NAS. Dwie kamery zapisują nagrania na NAS (tcp/445), przy czym kamera przy wejściu w~ogóle nie potrzebuje internetu. Telewizor spełnia minimum z~wyjątkiem aktualizacji, bo skończył się jego okres wsparcia; odtwarza filmy zapisane na NAS. Niania elektroniczna to tani model bez marki: ma hasło domyślne, nie ma polityki zgłaszania podatności ani aktualizacji, a~o~szyfrowaniu nic nie wiadomo. Trzy tanie żarówki Wi-Fi mają unikalne hasła i~szyfrują komunikację, ale brakuje im zarówno polityki zgłaszania podatności, jak i~aktualizacji. Głośniki w~salonie i~w~kuchni odtwarzają dźwięk wspólnie. Hub Zigbee steruje trzema czujnikami i~dwiema lampami, a~wszystkie te urządzenia spełniają minimum.
 
-\paragraph{Przydział.} Reguły dają podział z~rys.~\ref{fig:dom}. Do strefy Niezaufane trafia pięć urządzeń (reguła 3), w~tym niania, która jest też krytyczna -- reguła 3 rozstrzyga przed regułą 4. Kamery, zamek i~głośniki są w~strefie Krytyczne (reguła 4), pralka, termostat i~hub -- w~IoT (reguła 5), a~urządzenia Zigbee idą za hubem (reguła 2).
+\paragraph{Przydział.} Podział wynikający z~reguł przedstawiono na rys.~\ref{fig:dom}. Do strefy Niezaufane trafia pięć urządzeń (reguła 3), w~tym niania, choć jest ona również urządzeniem krytycznym -- reguła 3 ma jednak pierwszeństwo przed regułą 4. Kamery, zamek i~głośniki znajdują się w~strefie Krytyczne (reguła 4), pralka, termostat i~hub -- w~strefie IoT (reguła 5), a~urządzenia Zigbee trafiają tam, gdzie ich hub (reguła 2).
 
 \begin{figure}[!htbp]
 \centering
@@ -487,13 +487,13 @@ mieszkanie z~siecią Zigbee & 16 & 2 sieci IoT, izolacja & jeden stary czujnik Z
   \strefa{9.66}{IoT}{VLAN 30}{cI}
   \strefa{13.60}{Niezaufane}{VLAN 40 $\cdot$ izolacja klientów}{cN}
 \end{tikzpicture}
-\caption{Dom rodzinny -- plan przy trzech sieciach IoT. Kolumna to sieć routera; pod nazwą urządzenia: brakujące wymagania minimum, przejścia i utracone połączenia; ,,(?)'' -- brak informacji; ramka przerywana -- sieć Zigbee huba}
+\caption{Dom rodzinny -- plan podziału przy trzech sieciach IoT. Każda kolumna to jedna sieć routera. Pod nazwą urządzenia podano brakujące wymagania minimum, przejścia i utracone połączenia; ,,(?)'' oznacza brak informacji, a ramka przerywana -- sieć Zigbee huba}
 \label{fig:dom}
 \end{figure}
 
-\paragraph{Połączenia.} Kamery są zaufane, a~w~ich sieci nie ma urządzeń niezaufanych, więc dostają wąskie przejście do NAS -- tylko własny adres, tylko tcp/445 (reguła połączeń 5). Telewizor jest niezaufany i~jego połączenie z~NAS zostaje zablokowane (reguła 3): przejście dawałoby drogę do sieci domowników każdemu, kto przejmie telewizor. Wspólne odtwarzanie głośników działa, bo oba są w~tej samej sieci.
+\paragraph{Połączenia.} Kamery są zaufane, a~w~ich sieci nie ma urządzeń niezaufanych, dlatego otrzymują wąskie przejście do NAS -- wyłącznie ze swojego adresu i~wyłącznie na port tcp/445 (reguła połączeń 5). Telewizor jest niezaufany, więc jego połączenie z~NAS zostaje zablokowane (reguła 3): przejście dałoby drogę do sieci domowników każdemu, kto przejmie telewizor. Wspólne odtwarzanie na głośnikach działa bez przeszkód, bo oba głośniki są w~tej samej sieci.
 
-\paragraph{Efekt.} Wyniki zestawiono w~tabeli \ref{tab:dom-efekt}. W~sieci płaskiej każde z~13 urządzeń IoT z~adresem IP ma w~zasięgu inne urządzenie krytyczne i~sieć domowników. Po podziale dostęp do urządzeń krytycznych zostaje tylko wewnątrz strefy Krytyczne (5 urządzeń widzi się nawzajem), a~do sieci domowników -- tylko przez dwa przejścia kamer. Żadne z~nich nie dotyczy urządzenia niezaufanego.
+\paragraph{Efekt.} Wyniki zestawiono w~tabeli \ref{tab:dom-efekt}. W~sieci płaskiej każde z~13 urządzeń IoT z~adresem IP ma w~zasięgu jakieś inne urządzenie krytyczne oraz sieć domowników. Po podziale dostęp do urządzeń krytycznych pozostaje tylko wewnątrz strefy Krytyczne, gdzie 5 urządzeń ma się nawzajem w~zasięgu, a~do sieci domowników prowadzą jedynie dwa przejścia kamer. Żadna z~tych dróg nie zaczyna się w~urządzeniu niezaufanym.
 
 \begin{table}[!htbp]
 \caption{Dom rodzinny -- efekt podziału (w nawiasie: w tym urządzenia niezaufane)}
@@ -510,9 +510,9 @@ utracone funkcje & 0 & 1 \\
 \end{tabular}
 \end{table}
 
-Zalecenia narzędzia: wymienić albo sprawdzić u~producenta nianię -- urządzenie krytyczne bez minimum, którego podział nie chroni -- oraz informacja, że odtwarzanie filmów na telewizorze wróci, gdy telewizor spełni minimum.
+Narzędzie zaleca wymianę niani albo sprawdzenie jej u~producenta, ponieważ jest to urządzenie krytyczne bez minimum, którego podział nie chroni. Informuje też, że odtwarzanie filmów na telewizorze znów zadziała, gdy telewizor spełni minimum.
 
-\paragraph{Ten sam dom przy innych ustawieniach routera.} Tabela \ref{tab:dom-warianty} pokazuje, że wybór ustawień routera to kompromis między ochroną a~funkcjami. Jedna sieć IoT bez izolacji odcina sieć domowników, ale kamery tracą zapis na NAS: w~ich sieci są urządzenia niezaufane bez izolacji, więc przejście nie jest bezpieczne (reguła połączeń 4). Izolacja klientów przywraca przejścia kamer i~zeruje dostęp do urządzeń krytycznych, za to blokuje wspólne odtwarzanie głośników. Narzędzie poleca ją z~uzasadnieniem: ,,Z~izolacją klientów: dostęp do urządzeń krytycznych -- 0 zamiast 13 urządzeń, dostęp do sieci domowników -- 2 zamiast 0, utracone funkcje -- 2 zamiast 3''. Trzy sieci zachowują głośniki, ale urządzenia krytyczne widzą się nawzajem.
+\paragraph{Ten sam dom przy innych ustawieniach routera.} Z~tabeli \ref{tab:dom-warianty} widać, że wybór ustawień routera jest kompromisem między ochroną a~zachowaniem funkcji. Jedna sieć IoT bez izolacji odcina sieć domowników, ale kamery przestają zapisywać nagrania na NAS: w~ich sieci są niezaufane urządzenia, a~izolacja nie działa, więc przejście nie byłoby bezpieczne (reguła połączeń 4). Włączenie izolacji klientów przywraca przejścia kamer i~sprowadza dostęp do urządzeń krytycznych do zera, ale blokuje wspólne odtwarzanie na głośnikach. Narzędzie zaleca to ustawienie z~uzasadnieniem: ,,Z~izolacją klientów: dostęp do urządzeń krytycznych -- 0 zamiast 13 urządzeń, dostęp do sieci domowników -- 2 zamiast 0, utracone funkcje -- 2 zamiast 3''. Przy trzech sieciach głośniki nadal grają razem, ale urządzenia krytyczne mają się nawzajem w~zasięgu.
 
 \begin{table}[!htbp]
 \caption{Dom rodzinny przy różnych ustawieniach routera (w nawiasie: w tym urządzenia niezaufane)}
@@ -536,9 +536,9 @@ Sieci IoT & Izolacja & Dostęp do krytycznych & Dostęp do domowników & Utracon
 \subsection{Kawalerka -- jedna sieć IoT}
 \label{sec:kawalerka}
 
-\paragraph{Konfiguracja.} Router operatora ma poza siecią domowników tylko jedną sieć, z~izolacją klientów -- jak sieć dla gości. Urządzenia: telefon i~laptop, zamek z~aplikacją, tania kamera do podglądu kota (jak niania w~domu rodzinnym), telewizor, który gra przez głośnik, głośnik, dwie tanie żarówki i~pralka, o~której nie wiadomo, czy producent przyjmuje zgłoszenia podatności.
+\paragraph{Konfiguracja.} Router operatora oferuje poza siecią domowników tylko jedną dodatkową sieć z~izolacją klientów, podobną do sieci dla gości. W~kawalerce są: telefon i~laptop, zamek obsługiwany z~aplikacji, tania kamera do podglądania kota (z~takimi samymi brakami jak niania w~domu rodzinnym), telewizor odtwarzający dźwięk przez głośnik, sam głośnik, dwie tanie żarówki oraz pralka, o~której nie wiadomo, czy jej producent przyjmuje zgłoszenia podatności.
 
-\paragraph{Przydział i efekt.} Wszystkie strefy IoT dzielą jedną sieć (rys.~\ref{fig:kawalerka}). Są w~niej urządzenia niezaufane, więc działa izolacja klientów. Żadne urządzenie IoT nie ma w~zasięgu ani urządzenia krytycznego, ani sieci domowników (z~7 do 0 w~obu miarach, w~tym 4 niezaufane). Kosztem jest połączenie telewizor $\rightarrow$ głośnik, które izolacja blokuje. Zalecenie wskazuje, że wróci ono przy osobnej sieci dla urządzeń niezaufanych. Pralka trafia do strefy Niezaufane tylko z~braku informacji -- zalecenie mówi, że brakującą odpowiedź podaje producent.
+\paragraph{Przydział i efekt.} Wszystkie strefy IoT dzielą jedną sieć (rys.~\ref{fig:kawalerka}). Ponieważ znajdują się w~niej urządzenia niezaufane, działa izolacja klientów. W~efekcie żadne urządzenie IoT nie ma w~zasięgu ani urządzenia krytycznego, ani sieci domowników -- obie miary spadają z~7 (w~tym 4 niezaufane) do 0. Ceną jest połączenie telewizora z~głośnikiem, które izolacja blokuje. Narzędzie podpowiada, że wróci ono po wydzieleniu osobnej sieci dla urządzeń niezaufanych. Pralka trafia do strefy Niezaufane wyłącznie z~braku informacji, więc zalecenie wskazuje, że brakującej odpowiedzi powinien udzielić producent.
 
 \begin{figure}[!htbp]
 \centering
@@ -567,15 +567,15 @@ Sieci IoT & Izolacja & Dostęp do krytycznych & Dostęp do domowników & Utracon
 \label{fig:kawalerka}
 \end{figure}
 
-\paragraph{Wariant bez izolacji.} Gdy router nie obsługuje izolacji klientów, jedna sieć IoT nadal odcina sieć domowników, ale każde urządzenie IoT ma w~zasięgu zamek albo głośnik: dostęp do urządzeń krytycznych pozostaje taki jak w~sieci płaskiej (7, w~tym 4 niezaufane). Narzędzie zaleca wtedy: ,,Z~izolacją klientów: dostęp do urządzeń krytycznych -- 0 zamiast 7 urządzeń, utracone funkcje -- 1 zamiast 0''. Przy trzech sieciach z~izolacją połączenie telewizor $\rightarrow$ głośnik działa (0 utraconych), ale trzy zaufane urządzenia w~sieci Krytyczne + IoT mają w~zasięgu urządzenie krytyczne. Narzędzie nie poleca tego wariantu, bo jedna miara się poprawia, a~druga pogarsza.
+\paragraph{Wariant bez izolacji.} Gdy router nie obsługuje izolacji klientów, jedna sieć IoT nadal odcina sieć domowników, ale każde urządzenie IoT ma w~zasięgu zamek albo głośnik, więc dostęp do urządzeń krytycznych pozostaje taki sam jak w~sieci płaskiej (7, w~tym 4 niezaufane). Narzędzie zaleca wtedy: ,,Z~izolacją klientów: dostęp do urządzeń krytycznych -- 0 zamiast 7 urządzeń, utracone funkcje -- 1 zamiast 0''. Z~kolei przy trzech sieciach z~izolacją połączenie telewizora z~głośnikiem działa (żadna funkcja nie zostaje utracona), ale trzy zaufane urządzenia mają w~zasięgu urządzenie krytyczne. Tego wariantu narzędzie nie poleca, bo jedna miara się poprawia, a~druga pogarsza.
 
 % ---------------------------------------------------------------
 \subsection{Mieszkanie z siecią Zigbee -- najsłabsze ogniwo}
 \label{sec:zigbee}
 
-\paragraph{Konfiguracja.} Prawie cała automatyka działa przez hub Zigbee: zamek drzwi wejściowych, cztery czujniki i~trzy lampy. Jeden czujnik, ,,Stary czujnik w~kuchni'', nie dostaje już aktualizacji. Hub wysyła komunikaty głosowe na głośnik w~salonie. Poza tym w~mieszkaniu są kamera, głośnik, telewizor i~dwa gniazdka Wi-Fi; wszystkie spełniają minimum. Router ma dwie sieci IoT.
+\paragraph{Konfiguracja.} Niemal cała automatyka mieszkania działa przez hub Zigbee: zamek drzwi wejściowych, cztery czujniki i~trzy lampy. Jeden z~czujników, ,,Stary czujnik w~kuchni'', nie otrzymuje już aktualizacji. Hub wysyła komunikaty głosowe na głośnik w~salonie. Poza tym w~mieszkaniu są kamera, głośnik, telewizor i~dwa gniazdka Wi-Fi -- wszystkie spełniają minimum. Router obsługuje dwie sieci IoT.
 
-\paragraph{Przydział.} Hub spełnia minimum, ale jego sieć Zigbee -- nie. Reguła 3 przenosi go do strefy Niezaufane z~uzasadnieniem: ,,W~jego sieci Zigbee minimum nie spełnia ,,Stary czujnik w~kuchni'' -- kto je przejmie, może przez radio zaatakować hub''. Razem z~hubem (reguła 2) idzie cała sieć Zigbee, w~tym zamek drzwi (rys.~\ref{fig:zigbee}). Gdyby nie czujnik, hub trafiłby do strefy Krytyczne, bo steruje zamkiem.
+\paragraph{Przydział.} Sam hub spełnia minimum, ale jego sieć Zigbee już nie. Reguła 3 kieruje go więc do strefy Niezaufane z~uzasadnieniem: ,,W~jego sieci Zigbee minimum nie spełnia ,,Stary czujnik w~kuchni'' -- kto je przejmie, może przez radio zaatakować hub''. Za hubem (reguła 2) podąża cała sieć Zigbee, łącznie z~zamkiem drzwi (rys.~\ref{fig:zigbee}). Gdyby nie ten jeden czujnik, hub trafiłby do strefy Krytyczne, bo steruje zamkiem.
 
 \begin{figure}[!htbp]
 \centering
@@ -604,55 +604,53 @@ Sieci IoT & Izolacja & Dostęp do krytycznych & Dostęp do domowników & Utracon
 \label{fig:zigbee}
 \end{figure}
 
-\paragraph{Efekt.} W~sieci płaskiej dostęp do urządzeń krytycznych i~do sieci domowników ma 6 urządzeń IoT, w~tym niezaufany hub. Po podziale hub jest sam w~izolowanej sieci i~nie sięga niczego, a~dostęp do sieci domowników spada do 0. Dostęp do urządzeń krytycznych ma 5 urządzeń sieci Krytyczne + IoT, wszystkie zaufane. Komunikaty głosowe huba na głośnik są zablokowane, bo hub jest niezaufany.
+\paragraph{Efekt.} W~sieci płaskiej 6 urządzeń IoT, w~tym niezaufany hub, ma dostęp zarówno do urządzeń krytycznych, jak i~do sieci domowników. Po podziale hub zostaje sam w~izolowanej sieci i~nie ma w~zasięgu żadnego innego urządzenia z~adresem IP, a~dostęp do sieci domowników spada do zera. Do urządzeń krytycznych ma dostęp 5 urządzeń ze wspólnej sieci Krytyczne + IoT -- wszystkie zaufane. Komunikaty głosowe huba nie docierają do głośnika, bo hub jest niezaufany.
 
-Zalecenia narzędzia (dosłownie):
+Narzędzie formułuje następujące zalecenia (cytat dosłowny):
 \begin{enumerate}
   \item \textit{,,Stary czujnik w~kuchni'' przenosi ,,Hub Zigbee'' i~8 urządzeń Zigbee, w~tym ,,Zamek drzwi wejściowych'', do strefy Niezaufane. Po wymianie trafiłyby do strefy Krytyczne.}
   \item \textit{Utracone: ,,Hub Zigbee'' $\rightarrow$ ,,Głośnik w~salonie'' (komunikaty głosowe automatyki) -- wróci, gdy ,,Stary czujnik w~kuchni'' spełni minimum bezpieczeństwa.}
   \item \textit{Przy trzech sieciach IoT i~izolacji klientów: dostęp do urządzeń krytycznych -- 2 zamiast 5 urządzeń.}
 \end{enumerate}
-Wymiana jednego czujnika przywraca zaufanie do huba, który steruje zamkiem drzwi. Ten przypadek pokazuje, że ocena urządzenia zależy od całego systemu, a~nie tylko od jego własnych cech.
+Wystarczy więc wymienić jeden czujnik, aby hub sterujący zamkiem drzwi znów był zaufany. Ten przypadek dobrze pokazuje, że ocena urządzenia zależy od całego systemu, w~którym ono pracuje, a~nie tylko od jego własnych cech.
 
 % ===============================================================
 \section{Ograniczenia}
 \label{sec:ograniczenia}
 
+Opisany model ma kilka ograniczeń, o~których trzeba pamiętać przy interpretacji wyników:
 \begin{itemize}
-  \item Model ocenia drogę napastnika w~sieci lokalnej. Nie ocenia ataku przez chmurę producenta (konto, aplikacja), przez radio inne niż Zigbee ani ataków na samą sieć Wi-Fi.
-  \item Odpowiedzi o~minimum opisują egzemplarz w~domu i~nie są przez model weryfikowane. Sprawdzenie zgodności opisuje ETSI TS 103 701 \cite{ts103701}.
-  \item Ocena jest zero-jedynkowa: urządzenie z~jednym brakiem trafia do tej samej strefy co urządzenie bez żadnego zabezpieczenia. Różnicę widać tylko w~uzasadnieniu i~w~zaleceniach.
-  \item Odkrywanie usług (mDNS, SSDP) nie przechodzi między VLAN-ami. Sterowanie z~sieci domowników może wymagać przekaźnika mDNS na routerze; model zakłada, że połączenie jest możliwe.
-  \item Router musi obsługiwać VLAN-y i~zaporę między nimi. Wiele routerów domowych ma tylko sieć dla gości -- to wariant z~jedną siecią IoT.
+  \item Model analizuje wyłącznie drogę napastnika w~sieci lokalnej. Nie uwzględnia ataku przez chmurę producenta (konto, aplikację), przez łącza radiowe inne niż Zigbee ani ataków na samą sieć Wi-Fi.
+  \item Odpowiedzi dotyczące minimum opisują konkretny egzemplarz urządzenia, a~model ich nie weryfikuje. Sposób sprawdzania zgodności opisuje ETSI TS 103 701 \cite{ts103701}.
+  \item Ocena jest zero-jedynkowa: urządzenie z~jednym brakiem trafia do tej samej strefy co urządzenie pozbawione jakichkolwiek zabezpieczeń. Różnicę widać jedynie w~uzasadnieniu i~w~zaleceniach.
+  \item Router musi obsługiwać VLAN-y i~zaporę między nimi. Wiele routerów domowych oferuje tylko sieć dla gości, co odpowiada wariantowi z~jedną siecią IoT.
   \item Miary liczą urządzenia, a~nie prawdopodobieństwo ani skutki ataku.
-  \item Reguły nftables są szkicem do przeglądu i~nie były testowane na routerze.
 \end{itemize}
 
 % ===============================================================
 \section{Podsumowanie i wnioski}
 \label{sec:podsumowanie}
 
-W~ramach projektu ustalono zasady przydziału urządzeń inteligentnego domu do stref sieci i~wykonano narzędzie, które je stosuje. Model zadaje o~każde urządzenie trzy pytania: o~minimum bezpieczeństwa (cztery wymagania obowiązkowe ETSI EN 303 645), krytyczność (klasy z~załącznika III CRA) i~potrzebne połączenia. Pięć reguł przydziela strefy, pięć kolejnych rozstrzyga połączenia, a~każda decyzja ma jednozdaniowe uzasadnienie.
+W~ramach projektu opracowano zasady przydziału urządzeń inteligentnego domu do stref sieci oraz narzędzie, które je stosuje. Dla każdego urządzenia model ustala, czy spełnia ono minimum bezpieczeństwa (cztery obowiązkowe wymagania ETSI EN 303 645), czy jest krytyczne (klasy z~załącznika III CRA) i~jakich połączeń potrzebuje. Pięć reguł przydziela urządzenia do stref, pięć kolejnych rozstrzyga o~połączeniach, a~każdą decyzję uzasadnia jedno zdanie.
 
-Wnioski ze studium przypadków:
+Analiza trzech domów prowadzi do następujących wniosków:
 \begin{enumerate}
-  \item O~strefie decyduje najpierw zaufanie, a~dopiero potem krytyczność: urządzenie krytyczne bez minimum trafia do strefy Niezaufane. Podział chroni przed nim resztę domu, ale nie chroni jego samego -- takie urządzenie trzeba wymienić.
-  \item Ocena zależy od całego systemu. Jeden czujnik Zigbee bez aktualizacji przenosi do strefy Niezaufane hub razem z~zamkiem drzwi. Wyjątek w~zaporze jest bezpieczny tylko wtedy, gdy do nadawcy nie sięga żadne urządzenie niezaufane.
-  \item Izolacja klientów daje najwięcej przy najmniejszej liczbie sieci: w~kawalerce jedna sieć IoT z~izolacją odcina wszystkie urządzenia niezaufane. Jej ceną są połączenia lokalne, np. telewizor $\rightarrow$ głośnik.
-  \item Każde ustawienie routera to kompromis między ochroną a~funkcjami. Pokazanie obu stron w~liczbach (tabela \ref{tab:dom-warianty}) pozwala użytkownikowi wybrać świadomie.
+  \item O~strefie decyduje w~pierwszej kolejności zaufanie, a~dopiero potem krytyczność, więc urządzenie krytyczne bez minimum trafia do strefy Niezaufane. Podział chroni przed nim resztę domu, ale nie chroni samego urządzenia, dlatego trzeba je wymienić.
+  \item Ocena urządzenia zależy od całego systemu. Jeden czujnik Zigbee bez aktualizacji wystarczy, by do strefy Niezaufane trafił hub razem z~zamkiem drzwi. Podobnie wyjątek w~zaporze jest bezpieczny tylko wtedy, gdy do nadawcy nie może dotrzeć żadne niezaufane urządzenie.
+  \item Izolacja klientów przynosi najwięcej korzyści wtedy, gdy sieci jest najmniej: w~kawalerce jedna sieć IoT z~izolacją odcina wszystkie niezaufane urządzenia. Płaci się za to utratą połączeń lokalnych, np. telewizora z~głośnikiem.
+  \item Każde ustawienie routera jest kompromisem między ochroną a~funkcjami. Przedstawienie obu stron w~liczbach (tabela \ref{tab:dom-warianty}) pozwala użytkownikowi dokonać świadomego wyboru.
 \end{enumerate}
 
-W~domu referencyjnym podział zmniejsza liczbę urządzeń IoT z~dostępem do urządzeń krytycznych z~13 do 5, a~z~dostępem do sieci domowników z~13 do 2. Żadne z~nich nie jest niezaufane, a~kosztem jest jedna utracona funkcja. Pozostały dostęp dotyczy zaufanych urządzeń krytycznych we wspólnej sieci i~dwóch wąskich przejść kamer do NAS. Zgodnie z~zastrzeżeniem RFC 8520 podział sieci nie zastępuje aktualizacji \cite{rfc8520}: niani bez minimum nie poprawi żaden podział, tylko wymiana.
+W~domu referencyjnym podział zmniejsza liczbę urządzeń IoT mających dostęp do urządzeń krytycznych z~13 do 5, a~mających dostęp do sieci domowników -- z~13 do 2. Wśród nich nie ma żadnego niezaufanego urządzenia, a~kosztem jest utrata jednej funkcji. Pozostały dostęp to wzajemny zasięg zaufanych urządzeń krytycznych we wspólnej sieci oraz dwa wąskie przejścia kamer do NAS. Zgodnie z~zastrzeżeniem z~RFC 8520 podział sieci nie zastępuje jednak aktualizacji \cite{rfc8520}: niani, która nie spełnia minimum, nie pomoże żaden podział -- jedynym rozwiązaniem jest jej wymiana.
 
-Kierunki rozwoju: sprawdzanie odpowiedzi o~minimum procedurami ETSI TS 103 701, uwzględnienie ataku przez chmurę producenta, test wygenerowanych reguł nftables na rzeczywistym routerze i~obsługa przekaźnika mDNS.
+W~dalszych pracach warto sprawdzać odpowiedzi dotyczące minimum procedurami ETSI TS 103 701, uwzględnić atak przez chmurę producenta, przetestować wygenerowane reguły nftables na rzeczywistym routerze oraz dodać obsługę przekaźnika mDNS.
 
-Autor za własny wkład pracy uważa:
+Autorzy za własny wkład pracy uważają:
 \begin{itemize}
-  \item wybór kryteriów podziału (minimum bezpieczeństwa, krytyczność, potrzeby) i~ich powiązanie ze źródłami,
-  \item zaprojektowanie reguł przydziału stref, układu stref w~sieciach routera i~reguł połączeń, w~tym zasady najsłabszego ogniwa huba i~warunku bezpiecznego przejścia,
-  \item opracowanie miar efektu i~zaleceń wyliczanych z~wyniku,
-  \item implementację silnika, interfejsu i~47 testów,
-  \item przygotowanie i~analizę trzech domów oraz ich wariantów.
+  \item wybór kryteriów podziału (minimum bezpieczeństwa, krytyczność, potrzeby) na podstawie literatury źródłowej,
+  \item zaprojektowanie reguł przydziału do stref, sposobu rozmieszczenia stref w~sieciach routera i~reguł połączeń, w~tym zasady najsłabszego ogniwa huba i~warunku bezpiecznego przejścia,
+  \item opracowanie miar efektu podziału i~zaleceń wyprowadzanych z~wyniku,
+  \item przygotowanie i~analizę trzech domów wraz z~ich wariantami.
 \end{itemize}
 
 % ===============================================================
@@ -661,7 +659,7 @@ Autor za własny wkład pracy uważa:
 
 \subsection*{Załącznik A. Dane domu referencyjnego}
 
-Listing \ref{lst:dom} zawiera fragment opisu domu rodzinnego (\kod{src/data/homes.ts}). Pole \kod{baseline} to odpowiedzi o~minimum (\kod{OK} -- wszystkie ,,tak''; \kod{null} -- ,,nie wiadomo''), \kod{uses} -- połączenia lokalne, \kod{hub} -- hub urządzenia Zigbee. Pominięte pola mają wartości domyślne typu.
+Listing \ref{lst:dom} zawiera fragment opisu domu rodzinnego (\kod{src/data/homes.ts}). Pole \kod{baseline} przechowuje odpowiedzi dotyczące minimum (\kod{OK} oznacza same odpowiedzi ,,tak'', a~\kod{null} -- ,,nie wiadomo''), pole \kod{uses} opisuje połączenia lokalne, a~\kod{hub} wskazuje hub, do którego należy urządzenie Zigbee. Pola pominięte przyjmują wartości domyślne dla danego typu urządzenia.
 
 \begin{lstlisting}[breakatwhitespace=true,caption={Dom rodzinny (fragment, src/data/homes.ts)},label={lst:dom}]
 const CHEAP_BULB = { passwords: true, reports: false, updates: false, encryption: true };
@@ -686,7 +684,7 @@ devices: [
 
 \subsection*{Załącznik B. Szkic reguł zapory dla domu referencyjnego}
 
-Listing \ref{lst:nft} przedstawia reguły nftables wygenerowane przez narzędzie (\kod{-{}-format nft}), skrócone o~część deklaracji zbiorów i~reguł internetu. Ruch wewnątrz jednej sieci nie przechodzi przez łańcuch \kod{forward}, dlatego izolację klientów trzeba włączyć w~punkcie dostępowym.
+Listing \ref{lst:nft} przedstawia reguły nftables wygenerowane przez narzędzie (\kod{-{}-format nft}), z~pominięciem części deklaracji zbiorów i~reguł dotyczących internetu. Ruch wewnątrz jednej sieci nie przechodzi przez łańcuch \kod{forward}, dlatego izolację klientów trzeba włączyć w~punkcie dostępowym.
 
 \begin{lstlisting}[breakatwhitespace=true,caption={Reguły nftables dla domu rodzinnego (wynik narzędzia, skrócony)},label={lst:nft}]
 # Sieci: vlan10 – Domownicy, vlan20 – Krytyczne, vlan30 – IoT, vlan40 – Niezaufane
